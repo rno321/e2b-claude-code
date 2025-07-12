@@ -1,0 +1,33 @@
+[template]
+name = "prefect-claude-code"
+description = "E2B sandbox template for Prefect workflow orchestration with Claude Code integration"
+icon = "🔄"
+tags = ["python", "prefect", "claude", "ai", "workflow", "orchestration", "data-engineering"]
+
+[template.build]
+dockerfile = "Dockerfile"
+
+[template.ports]
+# Prefect UI
+4200 = "Prefect Server UI"
+# Custom web services
+8000 = "Custom Web Service"
+8080 = "Alternative Web Service"
+
+[template.environment]
+# Default environment variables (users should override these)
+ANTHROPIC_API_KEY = ""
+PREFECT_API_URL = ""
+PREFECT_API_KEY = ""
+
+[template.volumes]
+# Persistent volumes for data and configs
+"/workspace/data" = "Data storage"
+"/workspace/workflows" = "Workflow definitions"
+"/workspace/.prefect" = "Prefect configuration"
+
+[template.startup]
+# Commands to run when the sandbox starts
+commands = [
+    "echo 'Welcome to Prefect + Claude Code Sandbox! 🚀'"
+] 
