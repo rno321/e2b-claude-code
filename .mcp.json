@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "context7-mcp": {
+    "context-7": {
       "command": "npx",
       "args": [
         "-y",
@@ -8,9 +8,22 @@
         "run",
         "@upstash/context7-mcp",
         "--key",
-        "${MCP_KEY_CONTEXT7}",
+        "${MCP_KEY}",
         "--profile",
-        "${MCP_PROFILE_CONTEXT7}"
+        "${MCP_PROFILE}"
+      ]
+    },
+    "github": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@smithery/cli@latest",
+        "run",
+        "@smithery-ai/github",
+        "--key",
+        "${MCP_KEY}",
+        "--profile",
+        "${MCP_PROFILE}"
       ]
     }
   }
