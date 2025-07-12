@@ -7,4 +7,4 @@ claude -p \
   --verbose \
   --allowedTools "Edit,Write,MultiEdit,Read,Bash" \
   --model claude-sonnet-4-20250514 \
-  "Write a Python script that reads a CSV file and prints the first 5 rows"
+  "Write a hello world python script"
