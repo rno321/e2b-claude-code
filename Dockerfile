@@ -24,5 +24,11 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | d
     && apt-get update \
     && apt-get install -y gh
 
+    # Install Prefect
+RUN pip install prefect prefect-cloud
+
 # Create working directory
 WORKDIR /workspace
+
+# Run Prefect server in foreground
+CMD ["prefect", "server", "start"]
