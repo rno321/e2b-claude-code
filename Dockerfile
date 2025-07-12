@@ -8,10 +8,12 @@ ENV PYTHONDONTWRITEBYTECODE=1
 RUN apt-get update && apt-get install -y \
     curl \
     git \
+    nodejs \
+    npm \
     && rm -rf /var/lib/apt/lists/*
 
-# Install claude-code using native binary installer
-RUN curl -fsSL claude.ai/install.sh | bash
+# Install claude-code using npm (recommended method)
+RUN npm install -g @anthropic-ai/claude-code
 
 # Create working directory
 WORKDIR /workspace
