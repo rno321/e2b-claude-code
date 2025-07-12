@@ -17,14 +17,7 @@ RUN curl -fsSL claude.ai/install.sh | bash
 WORKDIR /workspace
 
 # Create directories for workflows
-RUN mkdir -p /workspace/workflows \
-    /workspace/examples
-
-# Set up Prefect configuration
-ENV PREFECT_HOME=/workspace/.prefect
-
-# Expose port for Prefect UI
-EXPOSE 4200
+RUN mkdir -p /workspace/workflows
 
 # Set the default command
 CMD ["/bin/bash"] 
