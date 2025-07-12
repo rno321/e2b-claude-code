@@ -13,9 +13,6 @@ RUN apt-get update && apt-get install -y \
     procps \
     && rm -rf /var/lib/apt/lists/*
 
-# Install uv
-RUN pip install uv
-
 # Install claude-code using npm (recommended method)
 RUN npm install -g @anthropic-ai/claude-code@latest
 
@@ -26,7 +23,7 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | d
     && apt-get install -y gh
 
 # Install Prefect
-RUN pip install prefect
+RUN pip install prefect prefect-cloud uv
 
 # Set Prefect API URL
 ENV PREFECT_API_URL=http://127.0.0.1:4200/api
@@ -34,12 +31,8 @@ ENV PREFECT_API_URL=http://127.0.0.1:4200/api
 # Create working directory
 WORKDIR /workspace
 
-# Copy start script to workspace
-COPY start.sh ./start.sh
-RUN chmod +x ./start.sh
-
 # Expose Prefect port
 EXPOSE 4200
 
-# Use start script to run Prefect server
-CMD ["./start.sh"]
+# Use proper exec form for better signal handling
+CMD ["prefect", "server", "start", "--host", "0.0.0.0", "--port", "4200"]
