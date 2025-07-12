@@ -15,9 +15,3 @@ RUN curl -fsSL claude.ai/install.sh | bash
 
 # Create working directory
 WORKDIR /workspace
-
-# Create directories for workflows
-RUN mkdir -p /workspace/workflows
-
-# Set the default command
-CMD ["/bin/bash"] 

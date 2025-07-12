@@ -7,24 +7,7 @@ tags = ["python", "prefect", "claude", "ai", "workflow", "orchestration", "data-
 [template.build]
 dockerfile = "Dockerfile"
 
-[template.ports]
-# Prefect UI
-4200 = "Prefect Server UI"
-# Custom web services
-8000 = "Custom Web Service"
-8080 = "Alternative Web Service"
-
 [template.environment]
 # Default environment variables (users should override these)
 ANTHROPIC_API_KEY = ""
 PREFECT_API_URL = ""
-
-[template.volumes]
-# Persistent volumes for data and configs
-"/workspace/workflows" = "Workflow definitions"
-
-[template.startup]
-# Commands to run when the sandbox starts
-commands = [
-    "echo 'Welcome to Prefect + Claude Code Sandbox! 🚀'"
-] 
