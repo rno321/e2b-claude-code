@@ -60,9 +60,9 @@ npx tsx simple-daytona-sandbox.ts
 - ✅ **Sandbox Reuse**: Connects to existing sandboxes to avoid recreation
 - ✅ **Environment Variables**: Passes through environment variables to sandbox
 - ✅ **Command Execution**: Runs shell commands and scripts in the sandbox
-- ✅ **Resource Configuration**: 2 CPU cores, 4GB RAM, 10GB disk by default
+- ✅ **Resource Configuration**: Uses default snapshot resources (custom resources not available with language snapshots)
 - ✅ **Auto-timeout**: 30-minute timeout (configurable)
-- ✅ **State Management**: Handles stopped sandboxes by restarting them
+- ✅ **State Management**: Handles stopped and archived sandboxes by restarting them
 
 ## Differences from E2B
 
@@ -84,9 +84,9 @@ graph TD
     A[Script Start] --> B{Existing Sandbox ID?}
     B -->|Yes| C[Connect to Existing]
     B -->|No| D[Create New Sandbox]
-    C --> E{Sandbox Running?}
-    E -->|No| F[Start Sandbox]
-    E -->|Yes| G[Execute Commands]
+    C --> E{Sandbox State?}
+    E -->|Started| G[Execute Commands]
+    E -->|Stopped/Archived| F[Start Sandbox]
     F --> G
     D --> H[Save Sandbox ID]
     H --> I[Run Startup Script]
@@ -138,6 +138,13 @@ daytona sandbox delete <sandbox-id>
    - This is expected if `/workspace/startup.sh` doesn't exist
    - Create the startup script in your sandbox or modify the script path
 
+4. **Sandbox Not Running Error**
+   ```
+   ❌ Error: DaytonaError: "Sandbox is not running"
+   ```
+   - The sandbox is in STOPPED or ARCHIVED state
+   - The script automatically starts it, but if this fails, manually delete `.daytona-sandbox-id.txt`
+
 ### Environment Variable Debugging
 
 Check if your environment variables are properly loaded:
@@ -148,10 +155,21 @@ console.log('API Key length:', process.env.DAYTONA_API_KEY?.length || 0);
 ## Advanced Configuration
 
 ### Custom Resources
-Modify the sandbox creation parameters:
+⚠️ **Note**: Custom resources cannot be specified when using language snapshots (like `language: 'python'`). You can either:
+
+1. **Use language snapshots** (recommended for most cases):
 ```typescript
 sandbox = await daytona.create({
   language: 'python',
+  autoStopInterval: 3600, // 1 hour
+  // Uses default snapshot resources
+});
+```
+
+2. **Use custom images** for resource control:
+```typescript
+sandbox = await daytona.create({
+  image: Image.debianSlim("3.13"),
   autoStopInterval: 3600, // 1 hour
   resources: {
     cpu: 4,      // 4 CPU cores

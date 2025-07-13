@@ -106,9 +106,9 @@ async function main() {
     if (existingSandboxId) {
       sandbox = await connectToExistingSandbox(daytona, existingSandboxId);
       
-      // If sandbox exists but is stopped, try to start it
-      if (sandbox && sandbox.state === 'STOPPED') {
-        console.log(`🔄 Starting stopped sandbox: ${sandbox.id}`);
+      // If sandbox exists but is not running, try to start it
+      if (sandbox && (sandbox.state === 'STOPPED' || sandbox.state === 'ARCHIVED')) {
+        console.log(`🔄 Starting ${sandbox.state.toLowerCase()} sandbox: ${sandbox.id}`);
         await sandbox.start();
         console.log(`✅ Sandbox started successfully`);
       }
@@ -147,11 +147,8 @@ async function main() {
         language: 'python',
         autoStopInterval: 1800, // 30 minutes (longer timeout)
         envs: sandboxEnvs,
-        resources: {
-          cpu: 2,
-          memory: 4, // 4GB RAM
-          disk: 10,  // 10GB disk
-        },
+        // Note: Can't specify custom resources when using language snapshots
+        // Use default resources that come with the Python snapshot
       });
 
       // Save the new sandbox ID
@@ -190,7 +187,7 @@ async function main() {
       console.log(`♻️  Reusing existing sandbox: ${sandbox.id}`);
     }
 
-    const command = "echo '=== DEBUG INFO ===' && whoami && id && pwd && ls -la /workspace && echo '=== TESTING WRITE ===' && touch /workspace/test-write && echo 'Write test passed' || echo 'Write test failed' && echo '=== GH AUTH STATUS ===' && gh auth status";
+    const command = "ls";
     console.log(`✅ Using sandbox: ${sandbox.id}`);
     console.log(`📁 Running '${command}' command...`);
     console.log("=".repeat(40));
