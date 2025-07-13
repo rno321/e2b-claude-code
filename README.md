@@ -41,7 +41,7 @@ GITHUB_PAT- **Prefect Cloud**: Seamless Prefect Cloud workspace connection
 - `GIT_REPO`: Repository to clone (supports owner/repo format or full URL)
 - `GIT_USER_NAME`: Your name for Git commits
 - `GIT_USER_EMAIL`: Your email for Git commits
-- `ANTHROPIC_AUTH_TOKEN`: Anthropic API key for Claude Code authentication
+- `ANTHROPIC_API_KEY`: Anthropic API key for Claude Code authentication
 
 ### Optional
 - `MCP_KEY`: MCP configuration key

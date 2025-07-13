@@ -26,7 +26,7 @@ check_env_var "PREFECT_WORKSPACE"
 check_env_var "GIT_REPO"
 check_env_var "GIT_USER_NAME"
 check_env_var "GIT_USER_EMAIL"
-check_env_var "ANTHROPIC_AUTH_TOKEN"
+check_env_var "ANTHROPIC_API_KEY"
 
 # GitHub CLI authentication
 echo "🔐 Authenticating with GitHub..."
@@ -65,7 +65,7 @@ if claude /status > /dev/null 2>&1; then
     echo "✅ Claude Code authentication successful"
 else
     echo "❌ Claude Code authentication failed"
-    echo "💡 Make sure ANTHROPIC_AUTH_TOKEN is set with a valid API key"
+    echo "💡 Make sure ANTHROPIC_API_KEY is set with a valid API key"
     echo "   You can get an API key from: https://console.anthropic.com/"
 fi
 
