@@ -1,0 +1,33 @@
+{
+  "name": "claude-e2b-integration",
+  "version": "1.0.0",
+  "description": "TypeScript implementation for Claude Code integration with E2B sandboxes",
+  "main": "claude-e2b.ts",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx claude-e2b.ts",
+    "build": "tsc",
+    "start": "node dist/claude-e2b.js",
+    "example": "tsx examples/basic-usage.ts"
+  },
+  "dependencies": {
+    "@e2b/code-interpreter": "^1.5.1",
+    "tsx": "^4.20.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.16.3",
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "claude",
+    "anthropic",
+    "e2b",
+    "sandbox",
+    "ai",
+    "code-generation",
+    "typescript"
+  ]
+}
