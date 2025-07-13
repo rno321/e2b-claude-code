@@ -12,7 +12,7 @@ primary_region = "ord"
 [vm]
   cpu_kind = "shared"
   cpus = 1
-  memory_mb = 4096
+  memory_mb = 2048
 
 # Configuration for SSH-based usage
 # Auto-stops after period of inactivity, auto-starts when SSH connects
