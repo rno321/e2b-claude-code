@@ -88,7 +88,8 @@ class ContainerClient:
                              tools: Optional[List[str]] = None, 
                              output_format: str = "stream-json",
                              verbose: bool = True,
-                             working_directory: str = "/workspace") -> int:
+                             working_directory: str = "/workspace",
+                             programmatic: bool = False) -> int:
         """Execute claude command in container and stream output"""
         
         if tools is None:
@@ -96,6 +97,10 @@ class ContainerClient:
         
         # Build claude command
         claude_cmd = ["claude"]
+        
+        # Add programmatic flag if specified
+        if programmatic:
+            claude_cmd.append("-p")
         
         # Add options
         if system_prompt:
@@ -114,12 +119,16 @@ class ContainerClient:
         claude_cmd.append(prompt)
         
         # Build docker exec command
-        docker_cmd = [
-            "docker", "exec", 
-            "-it",  # Interactive TTY
+        docker_cmd = ["docker", "exec"]
+        
+        # Add interactive flags only if not in programmatic mode
+        if not programmatic:
+            docker_cmd.extend(["-it"])  # Interactive TTY
+        
+        docker_cmd.extend([
             "-w", working_directory,  # Set working directory
             self.container_name
-        ] + claude_cmd
+        ] + claude_cmd)
         
         try:
             print(f"🤖 Executing Claude Code in container:")
@@ -167,11 +176,16 @@ class ContainerClient:
             print(f"❌ Error executing command: {e}")
             return 1
     
-    def list_files(self, path: str = "/workspace") -> Dict[str, Any]:
+    def list_files(self, path: str = "/workspace", programmatic: bool = False) -> Dict[str, Any]:
         """List files in the container workspace"""
         try:
+            docker_cmd = ["docker", "exec"]
+            if not programmatic:
+                docker_cmd.extend(["-it"])
+            docker_cmd.extend([self.container_name, "ls", "-la", path])
+            
             result = subprocess.run(
-                ["docker", "exec", self.container_name, "ls", "-la", path],
+                docker_cmd,
                 capture_output=True,
                 text=True,
                 timeout=10
@@ -192,6 +206,28 @@ class ContainerClient:
         except Exception as e:
             return {"error": str(e), "success": False}
 
+    def execute_command(self, command: List[str], working_directory: str = "/workspace", 
+                       programmatic: bool = False) -> int:
+        """Execute arbitrary command in container"""
+        docker_cmd = ["docker", "exec"]
+        
+        # Add interactive flags only if not in programmatic mode
+        if not programmatic:
+            docker_cmd.extend(["-it"])
+        
+        docker_cmd.extend([
+            "-w", working_directory,
+            self.container_name
+        ] + command)
+        
+        try:
+            result = subprocess.run(docker_cmd)
+            return result.returncode
+        except KeyboardInterrupt:
+            return 130
+        except Exception:
+            return 1
+
 @click.group()
 @click.version_option(version="1.0.0")
 def cli():
@@ -208,10 +244,11 @@ def cli():
               type=click.Choice(['stream-json', 'text', 'json']),
               help='Output format')
 @click.option('--verbose/--no-verbose', default=True, help='Verbose output')
+@click.option('--programmatic', '-p', is_flag=True, help='Non-interactive/programmatic mode')
 @click.option('--interactive', '-i', is_flag=True, help='Interactive mode')
 @click.option('--file', '-f', help='Read prompt from file')
 @click.option('--working-dir', '-w', default='/workspace', help='Working directory in container')
-def ask(prompt, container, model, system, tools, output_format, verbose, interactive, file, working_dir):
+def ask(prompt, container, model, system, tools, output_format, verbose, programmatic, interactive, file, working_dir):
     """Send a prompt to Claude Code in the container"""
     
     client = ContainerClient(container)
@@ -257,7 +294,7 @@ def ask(prompt, container, model, system, tools, output_format, verbose, interac
                         click.echo(f"  {key}: {value}")
                     continue
                 elif user_input.lower() == 'files':
-                    files = client.list_files()
+                    files = client.list_files(programmatic=programmatic)
                     if files.get('success'):
                         click.echo(f"📁 Files in {files.get('path', '/workspace')}:")
                         click.echo(files.get('output', ''))
@@ -270,7 +307,7 @@ def ask(prompt, container, model, system, tools, output_format, verbose, interac
                 # Execute claude command
                 client.execute_claude_command(
                     user_input, system, model, tool_list, 
-                    output_format, verbose, working_dir
+                    output_format, verbose, working_dir, programmatic
                 )
                     
             except KeyboardInterrupt:
@@ -291,7 +328,7 @@ def ask(prompt, container, model, system, tools, output_format, verbose, interac
         # Execute claude command
         exit_code = client.execute_claude_command(
             prompt, system, model, tool_list, 
-            output_format, verbose, working_dir
+            output_format, verbose, working_dir, programmatic
         )
         
         sys.exit(exit_code)
@@ -315,7 +352,8 @@ def status(container):
 @cli.command()
 @click.option('--container', default='claude-prefect-sandbox', help='Container name')
 @click.option('--path', default='/workspace', help='Path to list')
-def files(container, path):
+@click.option('--programmatic', '-p', is_flag=True, help='Non-interactive mode')
+def files(container, path, programmatic):
     """List files in container workspace"""
     client = ContainerClient(container)
     
@@ -323,7 +361,7 @@ def files(container, path):
         click.echo(f"❌ Container '{container}' is not running")
         sys.exit(1)
     
-    files_info = client.list_files(path)
+    files_info = client.list_files(path, programmatic)
     if files_info.get('success'):
         click.echo(f"📁 Files in {files_info.get('path', path)}:")
         click.echo("=" * 40)
@@ -336,7 +374,8 @@ def files(container, path):
 @click.option('--container', default='claude-prefect-sandbox', help='Container name')
 @click.option('--model', '-m', default="claude-sonnet-4-20250514", help='Claude model to use')
 @click.option('--working-dir', '-w', default='/workspace', help='Working directory in container')
-def code(prompt, container, model, working_dir):
+@click.option('--programmatic', '-p', is_flag=True, help='Non-interactive mode')
+def code(prompt, container, model, working_dir, programmatic):
     """Generate code using Claude Code in container"""
     client = ContainerClient(container)
     
@@ -348,7 +387,7 @@ def code(prompt, container, model, working_dir):
     
     click.echo(f"👤 You: {prompt}")
     exit_code = client.execute_claude_command(
-        prompt, system_prompt, model, None, "text", True, working_dir
+        prompt, system_prompt, model, None, "text", True, working_dir, programmatic
     )
     
     sys.exit(exit_code)
@@ -357,7 +396,8 @@ def code(prompt, container, model, working_dir):
 @click.argument('command', nargs=-1, required=True)
 @click.option('--container', default='claude-prefect-sandbox', help='Container name')
 @click.option('--working-dir', '-w', default='/workspace', help='Working directory in container')
-def exec(command, container, working_dir):
+@click.option('--programmatic', '-p', is_flag=True, help='Non-interactive mode')
+def exec(command, container, working_dir, programmatic):
     """Execute arbitrary command in container"""
     client = ContainerClient(container)
     
@@ -365,21 +405,13 @@ def exec(command, container, working_dir):
         click.echo(f"❌ Container '{container}' is not running")
         sys.exit(1)
     
-    # Build docker exec command
-    docker_cmd = [
-        "docker", "exec", 
-        "-it",  # Interactive TTY
-        "-w", working_dir,  # Set working directory
-        container
-    ] + list(command)
-    
     try:
         click.echo(f"🔧 Executing: {' '.join(command)}")
         click.echo("-" * 40)
         
         # Execute command with real-time output
-        result = subprocess.run(docker_cmd)
-        sys.exit(result.returncode)
+        exit_code = client.execute_command(list(command), working_dir, programmatic)
+        sys.exit(exit_code)
         
     except KeyboardInterrupt:
         click.echo("\n⚠️  Command interrupted by user")
