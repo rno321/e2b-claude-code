@@ -81,7 +81,7 @@ async function main() {
   console.log("🚀 Getting or creating Daytona sandbox...");
   
   const DAYTONA_API_KEY = process.env.DAYTONA_API_KEY;
-  const DAYTONA_SERVER_URL = process.env.DAYTONA_SERVER_URL || "https://api.daytona.io";
+  const DAYTONA_SERVER_URL = process.env.DAYTONA_SERVER_URL || "https://app.daytona.io/api";
   
   if (!DAYTONA_API_KEY) {
     console.error("❌ DAYTONA_API_KEY environment variable is required");

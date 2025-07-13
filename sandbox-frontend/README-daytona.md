@@ -27,7 +27,7 @@ Create a `.env` file in the `sandbox-frontend` directory with the following vari
 ```bash
 # Daytona Configuration
 DAYTONA_API_KEY=your_daytona_api_key_here
-DAYTONA_SERVER_URL=https://api.daytona.io  # Optional, defaults to this value
+DAYTONA_SERVER_URL=https://app.daytona.io/api  # Optional, defaults to this value
 ```
 
 ### Optional (passed through to sandbox)
