@@ -159,7 +159,15 @@ if [ $# -gt 0 ]; then
     echo "🔧 Executing additional command: $@"
     exec "$@"
 else
-    # Start an interactive bash session
-    echo "🐚 Starting interactive bash session..."
-    exec /bin/bash
+    # Check if we have a TTY (interactive terminal)
+    if [ -t 0 ]; then
+        # Interactive mode - start bash session
+        echo "🐚 Starting interactive bash session..."
+        exec /bin/bash
+    else
+        # Non-interactive mode (like Fly machines) - keep container alive
+        echo "🐚 Starting container in daemon mode..."
+        echo "💡 Container will stay alive and ready for commands"
+        exec tail -f /dev/null
+    fi
 fi 

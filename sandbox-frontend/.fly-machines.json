@@ -10,5 +10,17 @@
     "sessionId": "startup-test",
     "createdAt": "2025-07-13T19:04:43.394Z",
     "lastUsed": "2025-07-13T19:05:19.112Z"
+  },
+  "keep-alive-test": {
+    "id": "2867511a696518",
+    "sessionId": "keep-alive-test",
+    "createdAt": "2025-07-13T19:08:53.158Z",
+    "lastUsed": "2025-07-13T19:08:53.158Z"
+  },
+  "final-test": {
+    "id": "8ed663b7e2e5e8",
+    "sessionId": "final-test",
+    "createdAt": "2025-07-13T19:10:35.001Z",
+    "lastUsed": "2025-07-13T19:10:35.001Z"
   }
 }

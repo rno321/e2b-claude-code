@@ -487,8 +487,7 @@ async function createOrReuseMachine(fly: any, appName: string, sessionId: string
           memory_mb: 512
         },
         
-        // Let the Docker image run its default startup command/script
-        // Don't override with init.cmd so the image's CMD/ENTRYPOINT runs
+        // Let the Docker image run its default startup command/script naturally
         
         // Don't restart automatically
         restart: {
