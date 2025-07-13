@@ -72,6 +72,23 @@ chmod +x claude_cli.py
 ./claude_cli.py ask "Hello" --host remote-host --port 8001
 ```
 
+### Conversation Continuation
+
+The `--continue` flag allows you to resume the most recent conversation with full context preserved:
+
+```bash
+# Start a conversation
+./claude_cli.py ask "Create a Python web scraper"
+
+# Continue the conversation later with context preserved
+./claude_cli.py ask "Now add error handling" --continue
+
+# Or use the shorthand
+./claude_cli.py ask "What about rate limiting?" --continue
+```
+
+This feature preserves all previous context, so Claude remembers what you discussed and worked on previously.
+
 ### Interactive Mode
 
 ```bash

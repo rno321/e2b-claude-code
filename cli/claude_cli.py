@@ -253,7 +253,7 @@ def cli():
 @click.option('--interactive', '-i', is_flag=True, help='Interactive mode')
 @click.option('--file', '-f', help='Read prompt from file')
 @click.option('--working-dir', '-w', default='/workspace', help='Working directory in container')
-@click.option('--continue', is_flag=True, help='Continue previous conversation')
+@click.option('--continue', 'continue_conv', is_flag=True, help='Continue previous conversation')
 def ask(prompt, container, model, system, tools, output_format, verbose, programmatic, interactive, file, working_dir, continue_conv):
     """Send a prompt to Claude Code in the container"""
     
@@ -381,7 +381,7 @@ def files(container, path, programmatic):
 @click.option('--model', '-m', default="claude-sonnet-4-20250514", help='Claude model to use')
 @click.option('--working-dir', '-w', default='/workspace', help='Working directory in container')
 @click.option('--programmatic', '-p', is_flag=True, help='Non-interactive mode')
-@click.option('--continue', is_flag=True, help='Continue previous conversation')
+@click.option('--continue', 'continue_conv', is_flag=True, help='Continue previous conversation')
 def code(prompt, container, model, working_dir, programmatic, continue_conv):
     """Generate code using Claude Code in container"""
     client = ContainerClient(container)
