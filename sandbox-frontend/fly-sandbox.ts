@@ -439,57 +439,16 @@ async function createOrReuseMachine(fly: any, appName: string, sessionId: string
 
   // If no existing machine or connection failed, create a new one
   if (!machine) {
-    console.log(`🆕 Creating new Fly.io machine for session '${sessionId}'...`);
+    console.log(`🆕 Creating new machine from existing app '${appName}' for session '${sessionId}'...`);
     
-    // Prepare environment variables to pass to the machine
-    const envVars: Record<string, string> = {};
-
-    // Pass environment variables if they exist
-    const envVarsToPass = [
-      'ANTHROPIC_API_KEY',
-      'MCP_KEY',
-      'MCP_PROFILE', 
-      'GITHUB_PAT',
-      'PREFECT_API_KEY',
-      'PREFECT_WORKSPACE',
-      'GIT_REPO',
-      'GIT_USER_NAME',
-      'GIT_USER_EMAIL'
-    ];
-
-    envVarsToPass.forEach(envVar => {
-      if (process.env[envVar]) {
-        envVars[envVar] = process.env[envVar]!;
-      }
-    });
-
-    console.log(`🔧 Passing ${Object.keys(envVars).length} environment variables to machine`);
-
-    // Create machine configuration
+    // Simple machine configuration - uses the app's existing image and config
     const machineConfig = {
       app_name: appName,
-      config: {
-        image: process.env.DOCKER_IMAGE || "python:3.11-slim",
-        env: envVars,
-        guest: {
-          cpu_kind: "shared",
-          cpus: 1,
-          memory_mb: 1024
-        },
-        restart: {
-          policy: "no"
-        },
-        auto_destroy: false,
-        init: {
-          cmd: ["/bin/sleep", "infinity"]
-        },
-        services: []
-      },
       region: process.env.FLY_REGION || "ord"
     };
 
-    // Create the machine
-    console.log("🔧 Creating machine with configuration...");
+    // Create the machine using the app's existing configuration
+    console.log("🔧 Creating machine from app configuration...");
     machine = await fly.Machine.createMachine(machineConfig);
 
     // Save the new machine ID for this session
