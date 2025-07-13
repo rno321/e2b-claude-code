@@ -17,6 +17,18 @@ jobs:
       - name: Setup Fly CLI
         uses: superfly/flyctl-actions/setup-flyctl@master
         
+      - name: Verify Fly.io authentication
+        run: |
+          echo "Testing Fly.io authentication..."
+          flyctl auth whoami
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        
+      - name: Deploy to Fly.io
+        run: flyctl deploy --remote-only --wait-timeout 300 --app ${{ secrets.FLY_APP_NAME }}
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          
       - name: Set secrets
         run: |
           # Set all required secrets for the application
@@ -31,20 +43,16 @@ jobs:
             E2B_API_KEY="${{ secrets.E2B_API_KEY }}" \
             E2B_TEMPLATE_ID="${{ secrets.E2B_TEMPLATE_ID }}" \
             MCP_KEY="${{ secrets.MCP_KEY }}" \
-            MCP_PROFILE="${{ secrets.MCP_PROFILE }}"
-        env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-          
-      - name: Deploy to Fly.io
-        run: flyctl deploy --remote-only --wait-timeout 300
+            MCP_PROFILE="${{ secrets.MCP_PROFILE }}" \
+            --app ${{ secrets.FLY_APP_NAME }}
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           
       - name: Verify deployment
         run: |
           echo "Checking deployment status..."
-          flyctl status
+          flyctl status --app ${{ secrets.FLY_APP_NAME }}
           echo "Testing SSH connectivity..."
-          flyctl ssh console -C "echo 'Container is ready for SSH access'"
+          flyctl ssh console --app ${{ secrets.FLY_APP_NAME }} -C "echo 'Container is ready for SSH access'"
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }} 
