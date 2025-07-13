@@ -2,7 +2,7 @@
 
 /**
  * Simple Daytona Sandbox Test
- * Creates a sandbox and runs a basic shell command
+ * Creates a sandbox using pre-configured snapshots from Daytona dashboard
  * Reuses existing sandbox if available
  */
 
@@ -77,8 +77,35 @@ async function listRunningSandboxes(daytona: Daytona): Promise<void> {
   }
 }
 
+async function checkSnapshotExists(daytona: Daytona, snapshotName: string): Promise<boolean> {
+  try {
+    console.log(`🔍 Checking if snapshot '${snapshotName}' exists...`);
+    
+    try {
+      const snapshot = await daytona.snapshot.findOne(snapshotName);
+      if (snapshot && snapshot.state === 'ACTIVE') {
+        console.log(`✅ Snapshot '${snapshotName}' exists and is active`);
+        return true;
+      } else if (snapshot) {
+        console.log(`⏳ Snapshot '${snapshotName}' exists but state is: ${snapshot.state}`);
+        console.log(`💡 Please wait for snapshot to become active or check Daytona dashboard`);
+        return false;
+      }
+    } catch (error) {
+      console.log(`❌ Snapshot '${snapshotName}' not found`);
+      console.log(`💡 Please create the snapshot in Daytona dashboard first`);
+      return false;
+    }
+    
+    return false;
+  } catch (error) {
+    console.log(`❌ Error checking snapshot '${snapshotName}': ${error}`);
+    return false;
+  }
+}
+
 async function main() {
-  console.log("🚀 Getting or creating Daytona sandbox...");
+  console.log("🚀 Getting or creating Daytona sandbox using snapshots...");
   
   let sandbox: any = undefined;
 
@@ -109,11 +136,18 @@ async function main() {
 
     // If no existing sandbox or connection failed, create a new one
     if (!sandbox) {
-      console.log("🆕 Creating new Daytona sandbox...");
+      console.log("🆕 Creating new Daytona sandbox from snapshot...");
       
-      // Get Docker image from environment variables
-      const dockerImage = process.env.DAYTONA_DOCKER_IMAGE || process.env.DOCKER_IMAGE || 'python:3.11-slim';
-      console.log(`🐳 Using Docker image: ${dockerImage}`);
+      // Get snapshot name from environment variables
+      const snapshotName = process.env.DAYTONA_SNAPSHOT_NAME || process.env.SNAPSHOT_NAME || 'default-snapshot';
+      
+      console.log(`📦 Using snapshot: ${snapshotName}`);
+      
+      // Check that the snapshot exists and is ready
+      const snapshotReady = await checkSnapshotExists(daytona, snapshotName);
+      if (!snapshotReady) {
+        throw new Error(`Snapshot '${snapshotName}' is not ready. Please create/configure it in Daytona dashboard first.`);
+      }
       
       // Prepare environment variables to pass to the sandbox
       const sandboxEnvs: Record<string, string> = {};
@@ -140,32 +174,11 @@ async function main() {
 
       console.log(`🔧 Passing ${Object.keys(sandboxEnvs).length} environment variables to sandbox`);
 
-      // Prepare sandbox configuration
+      // Prepare sandbox configuration using snapshot
       const sandboxConfig: any = {
-        image: dockerImage,
+        snapshot: snapshotName,
         envVars: sandboxEnvs,
       };
-
-      // Add optional resource configuration if specified
-      console.log(`🔍 Environment check - CPU: ${process.env.DAYTONA_CPU}, Memory: ${process.env.DAYTONA_MEMORY}, Disk: ${process.env.DAYTONA_DISK}`);
-      if (process.env.DAYTONA_CPU || process.env.DAYTONA_MEMORY || process.env.DAYTONA_DISK) {
-        sandboxConfig.resources = {};
-        
-        if (process.env.DAYTONA_CPU) {
-          sandboxConfig.resources.cpu = parseInt(process.env.DAYTONA_CPU);
-        }
-        if (process.env.DAYTONA_MEMORY) {
-          sandboxConfig.resources.memory = parseInt(process.env.DAYTONA_MEMORY);
-        }
-        if (process.env.DAYTONA_DISK) {
-          sandboxConfig.resources.disk = parseInt(process.env.DAYTONA_DISK);
-        }
-        
-        console.log(`💾 Using custom resources:`, sandboxConfig.resources);
-        console.log(`🔍 Debug - CPU type:`, typeof sandboxConfig.resources.cpu, sandboxConfig.resources.cpu);
-        console.log(`🔍 Debug - Memory type:`, typeof sandboxConfig.resources.memory, sandboxConfig.resources.memory);
-        console.log(`🔍 Debug - Disk type:`, typeof sandboxConfig.resources.disk, sandboxConfig.resources.disk);
-      }
 
       // Add auto-stop configuration if specified
       if (process.env.DAYTONA_AUTO_STOP) {
@@ -173,7 +186,7 @@ async function main() {
         console.log(`⏰ Auto-stop configured: ${sandboxConfig.autoStop} minutes`);
       }
 
-      // Create sandbox
+      // Create sandbox from snapshot
       sandbox = await daytona.create(sandboxConfig);
 
       // Save the new sandbox ID
