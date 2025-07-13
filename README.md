@@ -80,6 +80,54 @@ claude code "Create a REST API with FastAPI"
 claude files
 ```
 
+## E2B Template Configuration
+
+This project uses E2B (Code Execution Environment) for running Claude Code in isolated sandboxes. To configure the template with specific resource allocations:
+
+### Build Template with Custom Resources
+
+```bash
+# Build template with 4GB RAM and 4 CPUs
+e2b template build --memory-mb 4096 --cpu-count 4
+```
+
+### Available Configuration Options
+
+- `--memory-mb <memory-mb>`: Memory allocation in megabytes (must be even number)
+  - Default: 512MB
+  - Recommended for development: 2048MB (2GB)
+  - Recommended for production: 4096MB (4GB) or higher
+
+- `--cpu-count <cpu-count>`: Number of CPU cores
+  - Default: 2
+  - Recommended for development: 2-4
+  - Recommended for production: 4-8
+
+### Template Configuration Examples
+
+```bash
+# Basic development setup (2GB RAM, 2 CPUs)
+e2b template build --memory-mb 2048 --cpu-count 2
+
+# Enhanced development setup (4GB RAM, 4 CPUs)
+e2b template build --memory-mb 4096 --cpu-count 4
+
+# Production setup (8GB RAM, 8 CPUs)
+e2b template build --memory-mb 8192 --cpu-count 8
+
+# Build with specific template name
+e2b template build --name claude-prefect-sandbox --memory-mb 4096 --cpu-count 4
+```
+
+### Template Information
+
+The current template configuration can be found in `e2b.toml`:
+- **Template Name**: claude-prefect-sandbox
+- **Template ID**: fuzhfy2e21lk0wji0mbp
+- **Team ID**: e84c56bc-9c21-4416-8b9c-c52c84a0aee0
+
+> **Note**: Memory and CPU settings are applied during template build and become part of the template configuration. You'll need to rebuild the template to change these settings.
+
 ## Installation
 
 ### Container Setup

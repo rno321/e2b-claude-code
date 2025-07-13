@@ -11,6 +11,8 @@
 # const sandbox = await Sandbox.create('claude-prefect-sandbox')
 
 team_id = "e84c56bc-9c21-4416-8b9c-c52c84a0aee0"
+memory_mb = 8_192
+cpu_count = 4
 dockerfile = "Dockerfile"
 template_name = "claude-prefect-sandbox"
 template_id = "fuzhfy2e21lk0wji0mbp"
