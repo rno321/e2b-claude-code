@@ -3,23 +3,20 @@
 # requires-python = ">=3.8"
 # dependencies = [
 #     "click>=8.0.0",
-#     "requests>=2.25.0",
-#     "websockets>=10.0.0",
 # ]
 # ///
 """
 Claude CLI Client - Runs on the host machine
-Sends prompts to Claude Code running in the container
+Executes Claude Code commands directly in the container via docker exec
 """
 
 import os
 import sys
 import json
 import click
-import asyncio
-import requests
-import websockets
+import subprocess
 import signal
+import shlex
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 import time
@@ -33,161 +30,197 @@ signal.signal(signal.SIGINT, signal_handler)
 signal.signal(signal.SIGTERM, signal_handler)
 
 class ContainerClient:
-    def __init__(self, host: str = "localhost", port: int = 8001):
-        self.base_url = f"http://{host}:{port}"
-        self.ws_url = f"ws://{host}:{port}/ws"
+    def __init__(self, container_name: str = "claude-code-container"):
+        self.container_name = container_name
         
     def check_connection(self) -> bool:
-        """Check if container server is running"""
+        """Check if container is running"""
         try:
-            response = requests.get(f"{self.base_url}/health", timeout=5)
-            return response.status_code == 200
+            result = subprocess.run(
+                ["docker", "ps", "--filter", f"name={self.container_name}", "--format", "{{.Names}}"],
+                capture_output=True,
+                text=True,
+                timeout=5
+            )
+            return self.container_name in result.stdout
         except:
             return False
     
     def get_status(self) -> Dict[str, Any]:
         """Get container status"""
         try:
-            response = requests.get(f"{self.base_url}/status", timeout=10)
-            return response.json() if response.status_code == 200 else {}
-        except:
-            return {}
-    
-    def execute_streaming(self, prompt: str, system_prompt: Optional[str] = None,
-                         model: str = "claude-sonnet-4-20250514", 
-                         tools: Optional[List[str]] = None, verbose: bool = True,
-                         working_directory: str = "/workspace") -> None:
-        """Execute prompt with streaming response"""
-        
-        if tools is None:
-            tools = ["Edit", "Write", "MultiEdit", "Read", "Bash"]
-        
-        payload = {
-            "prompt": prompt,
-            "system_prompt": system_prompt,
-            "model": model,
-            "tools": tools,
-            "output_format": "stream-json",
-            "verbose": verbose,
-            "working_directory": working_directory
-        }
-        
-        try:
-            print(f"\n🤖 Claude Code (in container):")
-            print("-" * 50)
-            
-            response = requests.post(
-                f"{self.base_url}/execute",
-                json=payload,
-                stream=True,
-                timeout=300
+            # Get container info
+            result = subprocess.run(
+                ["docker", "inspect", self.container_name],
+                capture_output=True,
+                text=True,
+                timeout=10
             )
             
-            if response.status_code != 200:
-                print(f"❌ Error: {response.status_code} - {response.text}")
-                return
-            
-            for line in response.iter_lines():
-                if line:
-                    line_str = line.decode('utf-8')
-                    if line_str.startswith('data: '):
-                        try:
-                            data = json.loads(line_str[6:])
-                            if data.get('type') == 'output':
-                                print(data.get('content', ''), end='')
-                            elif data.get('type') == 'complete':
-                                print(f"\n{'-' * 50}")
-                                print(f"✅ Completed in {data.get('execution_time', 0):.2f}s")
-                                break
-                        except json.JSONDecodeError:
-                            continue
-                            
-        except requests.exceptions.Timeout:
-            print("❌ Request timed out")
-        except requests.exceptions.ConnectionError:
-            print("❌ Could not connect to container. Is it running?")
-        except Exception as e:
-            print(f"❌ Error: {e}")
-    
-    def execute_sync(self, prompt: str, system_prompt: Optional[str] = None,
-                    model: str = "claude-sonnet-4-20250514", 
-                    tools: Optional[List[str]] = None, verbose: bool = True,
-                    working_directory: str = "/workspace") -> Dict[str, Any]:
-        """Execute prompt synchronously"""
-        
-        if tools is None:
-            tools = ["Edit", "Write", "MultiEdit", "Read", "Bash"]
-        
-        payload = {
-            "prompt": prompt,
-            "system_prompt": system_prompt,
-            "model": model,
-            "tools": tools,
-            "output_format": "text",
-            "verbose": verbose,
-            "working_directory": working_directory
-        }
-        
-        try:
-            response = requests.post(
-                f"{self.base_url}/execute-sync",
-                json=payload,
-                timeout=300
-            )
-            
-            if response.status_code == 200:
-                return response.json()
-            else:
-                return {
-                    "success": False,
-                    "error": f"HTTP {response.status_code}: {response.text}",
-                    "output": ""
-                }
+            if result.returncode == 0:
+                info = json.loads(result.stdout)[0]
+                state = info['State']
                 
-        except requests.exceptions.Timeout:
-            return {"success": False, "error": "Request timed out", "output": ""}
-        except requests.exceptions.ConnectionError:
-            return {"success": False, "error": "Could not connect to container", "output": ""}
+                # Check Claude Code version
+                claude_result = subprocess.run(
+                    ["docker", "exec", self.container_name, "claude", "--version"],
+                    capture_output=True,
+                    text=True,
+                    timeout=5
+                )
+                claude_version = claude_result.stdout.strip() if claude_result.returncode == 0 else "Not available"
+                
+                return {
+                    "container_name": self.container_name,
+                    "status": state.get('Status', 'unknown'),
+                    "running": state.get('Running', False),
+                    "started_at": state.get('StartedAt', 'unknown'),
+                    "claude_version": claude_version,
+                    "working_directory": "/workspace"
+                }
+            else:
+                return {"error": "Container not found"}
         except Exception as e:
-            return {"success": False, "error": str(e), "output": ""}
+            return {"error": str(e)}
+    
+    def execute_claude_command(self, prompt: str, system_prompt: Optional[str] = None,
+                             model: str = "claude-sonnet-4-20250514", 
+                             tools: Optional[List[str]] = None, 
+                             output_format: str = "stream-json",
+                             verbose: bool = True,
+                             working_directory: str = "/workspace") -> int:
+        """Execute claude command in container and stream output"""
+        
+        if tools is None:
+            tools = ["Edit", "Write", "MultiEdit", "Read", "Bash"]
+        
+        # Build claude command
+        claude_cmd = ["claude"]
+        
+        # Add options
+        if system_prompt:
+            claude_cmd.extend(["--append-system-prompt", system_prompt])
+        
+        claude_cmd.extend([
+            "--output-format", output_format,
+            "--model", model,
+            "--allowedTools", ",".join(tools)
+        ])
+        
+        if verbose:
+            claude_cmd.append("--verbose")
+        
+        # Add the prompt (properly escaped)
+        claude_cmd.append(prompt)
+        
+        # Build docker exec command
+        docker_cmd = [
+            "docker", "exec", 
+            "-it",  # Interactive TTY
+            "-w", working_directory,  # Set working directory
+            self.container_name
+        ] + claude_cmd
+        
+        try:
+            print(f"🤖 Executing Claude Code in container:")
+            print(f"   {' '.join(claude_cmd)}")
+            print("-" * 60)
+            
+            # Execute command with real-time output
+            process = subprocess.Popen(
+                docker_cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,  # Line buffered
+                universal_newlines=True
+            )
+            
+            # Stream output in real-time
+            while True:
+                output = process.stdout.readline()
+                if output == '' and process.poll() is not None:
+                    break
+                if output:
+                    print(output, end='')
+            
+            # Wait for process to complete and get return code
+            return_code = process.wait()
+            
+            print("-" * 60)
+            if return_code == 0:
+                print("✅ Command completed successfully")
+            else:
+                print(f"❌ Command failed with exit code {return_code}")
+            
+            return return_code
+            
+        except KeyboardInterrupt:
+            print("\n⚠️  Command interrupted by user")
+            try:
+                process.terminate()
+                process.wait(timeout=5)
+            except:
+                process.kill()
+            return 130  # Standard exit code for SIGINT
+        except Exception as e:
+            print(f"❌ Error executing command: {e}")
+            return 1
     
     def list_files(self, path: str = "/workspace") -> Dict[str, Any]:
         """List files in the container workspace"""
         try:
-            response = requests.get(f"{self.base_url}/files", params={"path": path})
-            return response.json() if response.status_code == 200 else {}
-        except:
-            return {}
+            result = subprocess.run(
+                ["docker", "exec", self.container_name, "ls", "-la", path],
+                capture_output=True,
+                text=True,
+                timeout=10
+            )
+            
+            if result.returncode == 0:
+                return {
+                    "path": path,
+                    "output": result.stdout,
+                    "success": True
+                }
+            else:
+                return {
+                    "path": path,
+                    "error": result.stderr,
+                    "success": False
+                }
+        except Exception as e:
+            return {"error": str(e), "success": False}
 
 @click.group()
 @click.version_option(version="1.0.0")
 def cli():
-    """Claude CLI - Send prompts to Claude Code running in container"""
+    """Claude CLI - Execute Claude Code commands in container via docker exec"""
     pass
 
 @cli.command()
 @click.argument('prompt', required=False)
-@click.option('--host', default='localhost', help='Container host')
-@click.option('--port', default=8001, help='Container port')
+@click.option('--container', default='claude-code-container', help='Container name')
 @click.option('--model', '-m', default="claude-sonnet-4-20250514", help='Claude model to use')
 @click.option('--system', '-s', help='System prompt')
 @click.option('--tools', '-t', help='Comma-separated list of tools')
+@click.option('--output-format', default='stream-json', 
+              type=click.Choice(['stream-json', 'text', 'json']),
+              help='Output format')
 @click.option('--verbose/--no-verbose', default=True, help='Verbose output')
 @click.option('--interactive', '-i', is_flag=True, help='Interactive mode')
-@click.option('--sync', is_flag=True, help='Synchronous execution')
 @click.option('--file', '-f', help='Read prompt from file')
-@click.option('--output', '-o', help='Save output to file')
 @click.option('--working-dir', '-w', default='/workspace', help='Working directory in container')
-def ask(prompt, host, port, model, system, tools, verbose, interactive, sync, file, output, working_dir):
+def ask(prompt, container, model, system, tools, output_format, verbose, interactive, file, working_dir):
     """Send a prompt to Claude Code in the container"""
     
-    client = ContainerClient(host, port)
+    client = ContainerClient(container)
     
     # Check connection
     if not client.check_connection():
-        click.echo(f"❌ Cannot connect to container at {host}:{port}")
-        click.echo("   Make sure the container is running and the server is started")
-        click.echo("   Try: docker-compose up")
+        click.echo(f"❌ Container '{container}' is not running")
+        click.echo("   Start it with: docker-compose up -d")
+        click.echo("   Or check the container name with: docker ps")
         sys.exit(1)
     
     # Parse tools
@@ -206,7 +239,7 @@ def ask(prompt, host, port, model, system, tools, verbose, interactive, sync, fi
     
     # Interactive mode
     if interactive:
-        click.echo("🚀 Claude CLI Interactive Mode (Container)")
+        click.echo("🚀 Claude CLI Interactive Mode (Docker Exec)")
         click.echo("Type 'exit' to quit, 'status' for container status, 'files' to list files")
         click.echo("=" * 60)
         
@@ -225,29 +258,20 @@ def ask(prompt, host, port, model, system, tools, verbose, interactive, sync, fi
                     continue
                 elif user_input.lower() == 'files':
                     files = client.list_files()
-                    click.echo(f"📁 Files in {files.get('path', '/workspace')}:")
-                    for file_info in files.get('files', []):
-                        icon = "📁" if file_info['is_directory'] else "📄"
-                        click.echo(f"  {icon} {file_info['name']}")
+                    if files.get('success'):
+                        click.echo(f"📁 Files in {files.get('path', '/workspace')}:")
+                        click.echo(files.get('output', ''))
+                    else:
+                        click.echo(f"❌ Error: {files.get('error', 'Unknown error')}")
                     continue
                 elif not user_input:
                     continue
                 
-                if sync:
-                    result = client.execute_sync(user_input, system, model, tool_list, verbose, working_dir)
-                    if result['success']:
-                        click.echo(f"\n🤖 Claude Code:")
-                        click.echo("-" * 50)
-                        click.echo(result['output'])
-                        click.echo("-" * 50)
-                    else:
-                        click.echo(f"❌ Error: {result.get('error', 'Unknown error')}")
-                else:
-                    client.execute_streaming(user_input, system, model, tool_list, verbose, working_dir)
-                
-                if output:
-                    # Save to file if specified
-                    pass
+                # Execute claude command
+                client.execute_claude_command(
+                    user_input, system, model, tool_list, 
+                    output_format, verbose, working_dir
+                )
                     
             except KeyboardInterrupt:
                 click.echo("\n👋 Goodbye!")
@@ -264,28 +288,22 @@ def ask(prompt, host, port, model, system, tools, verbose, interactive, sync, fi
         
         click.echo(f"👤 You: {prompt}")
         
-        if sync:
-            result = client.execute_sync(prompt, system, model, tool_list, verbose, working_dir)
-            if result['success']:
-                click.echo(f"\n🤖 Claude Code:")
-                click.echo("-" * 50)
-                click.echo(result['output'])
-                click.echo("-" * 50)
-                click.echo(f"✅ Completed in {result.get('execution_time', 0):.2f}s")
-            else:
-                click.echo(f"❌ Error: {result.get('error', 'Unknown error')}")
-        else:
-            client.execute_streaming(prompt, system, model, tool_list, verbose, working_dir)
+        # Execute claude command
+        exit_code = client.execute_claude_command(
+            prompt, system, model, tool_list, 
+            output_format, verbose, working_dir
+        )
+        
+        sys.exit(exit_code)
 
 @cli.command()
-@click.option('--host', default='localhost', help='Container host')
-@click.option('--port', default=8001, help='Container port')
-def status(host, port):
+@click.option('--container', default='claude-code-container', help='Container name')
+def status(container):
     """Check container status"""
-    client = ContainerClient(host, port)
+    client = ContainerClient(container)
     
     if not client.check_connection():
-        click.echo(f"❌ Cannot connect to container at {host}:{port}")
+        click.echo(f"❌ Container '{container}' is not running")
         sys.exit(1)
     
     status_info = client.get_status()
@@ -295,54 +313,80 @@ def status(host, port):
         click.echo(f"  {key}: {value}")
 
 @cli.command()
-@click.option('--host', default='localhost', help='Container host')
-@click.option('--port', default=8001, help='Container port')
+@click.option('--container', default='claude-code-container', help='Container name')
 @click.option('--path', default='/workspace', help='Path to list')
-def files(host, port, path):
+def files(container, path):
     """List files in container workspace"""
-    client = ContainerClient(host, port)
+    client = ContainerClient(container)
     
     if not client.check_connection():
-        click.echo(f"❌ Cannot connect to container at {host}:{port}")
+        click.echo(f"❌ Container '{container}' is not running")
         sys.exit(1)
     
     files_info = client.list_files(path)
-    click.echo(f"📁 Files in {files_info.get('path', path)}:")
-    click.echo("=" * 40)
-    
-    for file_info in files_info.get('files', []):
-        icon = "📁" if file_info['is_directory'] else "📄"
-        size = f" ({file_info['size']} bytes)" if file_info['size'] is not None else ""
-        click.echo(f"  {icon} {file_info['name']}{size}")
+    if files_info.get('success'):
+        click.echo(f"📁 Files in {files_info.get('path', path)}:")
+        click.echo("=" * 40)
+        click.echo(files_info.get('output', ''))
+    else:
+        click.echo(f"❌ Error: {files_info.get('error', 'Unknown error')}")
 
 @cli.command()
 @click.argument('prompt')
-@click.option('--host', default='localhost', help='Container host')
-@click.option('--port', default=8001, help='Container port')
+@click.option('--container', default='claude-code-container', help='Container name')
 @click.option('--model', '-m', default="claude-sonnet-4-20250514", help='Claude model to use')
-@click.option('--output', '-o', help='Output file')
 @click.option('--working-dir', '-w', default='/workspace', help='Working directory in container')
-def code(prompt, host, port, model, output, working_dir):
+def code(prompt, container, model, working_dir):
     """Generate code using Claude Code in container"""
-    client = ContainerClient(host, port)
+    client = ContainerClient(container)
     
     if not client.check_connection():
-        click.echo(f"❌ Cannot connect to container at {host}:{port}")
+        click.echo(f"❌ Container '{container}' is not running")
         sys.exit(1)
     
-    system_prompt = """You are an expert programmer. When asked to write code:
-1. Provide clean, well-commented code
-2. Include error handling where appropriate
-3. Follow best practices for the language
-4. Explain your approach briefly
-5. Provide usage examples if helpful"""
+    system_prompt = "You are an expert programmer. When asked to write code: 1. Provide clean, well-commented code 2. Include error handling where appropriate 3. Follow best practices for the language 4. Explain your approach briefly 5. Provide usage examples if helpful"
     
     click.echo(f"👤 You: {prompt}")
-    client.execute_streaming(prompt, system_prompt, model, None, True, working_dir)
+    exit_code = client.execute_claude_command(
+        prompt, system_prompt, model, None, "text", True, working_dir
+    )
     
-    if output:
-        click.echo(f"\n💡 Tip: Use the container's file system to save code")
-        click.echo(f"   The code should be saved in {working_dir}")
+    sys.exit(exit_code)
+
+@cli.command()
+@click.argument('command', nargs=-1, required=True)
+@click.option('--container', default='claude-code-container', help='Container name')
+@click.option('--working-dir', '-w', default='/workspace', help='Working directory in container')
+def exec(command, container, working_dir):
+    """Execute arbitrary command in container"""
+    client = ContainerClient(container)
+    
+    if not client.check_connection():
+        click.echo(f"❌ Container '{container}' is not running")
+        sys.exit(1)
+    
+    # Build docker exec command
+    docker_cmd = [
+        "docker", "exec", 
+        "-it",  # Interactive TTY
+        "-w", working_dir,  # Set working directory
+        container
+    ] + list(command)
+    
+    try:
+        click.echo(f"🔧 Executing: {' '.join(command)}")
+        click.echo("-" * 40)
+        
+        # Execute command with real-time output
+        result = subprocess.run(docker_cmd)
+        sys.exit(result.returncode)
+        
+    except KeyboardInterrupt:
+        click.echo("\n⚠️  Command interrupted by user")
+        sys.exit(130)
+    except Exception as e:
+        click.echo(f"❌ Error executing command: {e}")
+        sys.exit(1)
 
 if __name__ == '__main__':
     cli() 
