@@ -410,6 +410,134 @@ claude status
 docker exec -it claude-code-container /bin/bash
 ```
 
+## Deployment to Fly.io
+
+Deploy this application to Fly.io for cloud access via SSH.
+
+### Prerequisites
+
+- Fly.io account ([sign up at fly.io](https://fly.io))
+- GitHub repository with your code
+
+### Local Deployment
+
+#### 1. Install Fly CLI
+
+```bash
+# macOS/Linux
+curl -L https://fly.io/install.sh | sh
+
+# Windows (PowerShell)
+powershell -Command "iwr https://fly.io/install.ps1 -useb | iex"
+
+# Or via package managers
+# macOS: brew install flyctl
+# Linux: Most distros have flyctl in repos
+```
+
+#### 2. Login to Fly.io
+
+```bash
+flyctl auth login
+```
+
+This will open a browser to authenticate with your Fly.io account.
+
+#### 3. Create App (if it doesn't exist)
+
+```bash
+# Create the app
+flyctl apps create your-app-name
+
+# Or if you want Fly to generate a name
+flyctl launch --no-deploy
+```
+
+#### 4. Deploy Your Application
+
+```bash
+# Basic deploy (uses fly.toml in current directory)
+flyctl deploy
+
+# Deploy with specific app name
+flyctl deploy --app your-app-name
+
+# Deploy with remote building (faster, uses Fly's builders)
+flyctl deploy --remote-only
+
+# Deploy and wait for completion
+flyctl deploy --wait-timeout 300
+```
+
+#### 5. Set Secrets
+
+```bash
+flyctl secrets set \
+  GITHUB_PAT="your_token" \
+  PREFECT_API_KEY="your_key" \
+  PREFECT_WORKSPACE="account/workspace" \
+  GIT_REPO="username/repo" \
+  GIT_USER_NAME="Your Name" \
+  GIT_USER_EMAIL="you@example.com" \
+  ANTHROPIC_API_KEY="your_claude_key" \
+  --app your-app-name
+```
+
+#### 6. Monitor Deployment
+
+```bash
+# Check app status
+flyctl status
+
+# View logs
+flyctl logs
+
+# SSH into the container
+flyctl ssh console
+
+# Open the app (if it has HTTP services)
+flyctl open
+```
+
+### Quick Deploy for This Project
+
+```bash
+# Navigate to your project directory
+cd /path/to/your/project
+
+# Deploy (make sure fly.toml has the right app name)
+flyctl deploy --remote-only
+
+# SSH in to test
+flyctl ssh console
+```
+
+The container will run your `startup.sh` script automatically, setting up GitHub auth, Prefect, cloning repos, etc.
+
+### Auto-Deploy with GitHub Actions
+
+This repository includes GitHub Actions workflow (`.github/workflows/deploy.yml`) for automatic deployment on push to main branch.
+
+**Required GitHub Secrets:**
+- `FLY_API_TOKEN` - Your Fly.io API token (`flyctl auth token`)
+- `FLY_APP_NAME` - Your Fly.io app name
+- `GITHUB_PAT` - GitHub Personal Access Token
+- `PREFECT_API_KEY` - Prefect Cloud API key
+- `PREFECT_WORKSPACE` - Prefect workspace ID (account/workspace)
+- `GIT_REPO` - Repository to clone (username/repo-name)
+- `GIT_USER_NAME` - Git user name
+- `GIT_USER_EMAIL` - Git user email
+- `ANTHROPIC_API_KEY` - Claude API key
+- `E2B_API_KEY` - (Optional) E2B API key
+- `E2B_TEMPLATE_ID` - (Optional) E2B template ID
+- `MCP_KEY` - (Optional) MCP key
+- `MCP_PROFILE` - (Optional) MCP profile
+
+**Setup:**
+1. Add all required secrets to your GitHub repository
+2. Push to main branch to trigger deployment
+3. SSH into your deployed container: `flyctl ssh console --app your-app-name`
+
 ## Development
 
 ### Project Structure
