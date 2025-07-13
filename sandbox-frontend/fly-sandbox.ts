@@ -33,8 +33,11 @@ interface MachineInfo {
 function loadMachines(): Record<string, MachineInfo> {
   try {
     if (existsSync(MACHINES_FILE)) {
-      const content = readFileSync(MACHINES_FILE, 'utf-8');
-      return JSON.parse(content) || {};
+      const content = readFileSync(MACHINES_FILE, 'utf-8').trim();
+      if (content && content !== '{}') {
+        const parsed = JSON.parse(content);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      }
     }
   } catch (error) {
     console.log("⚠️  Could not load machines:", error);
