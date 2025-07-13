@@ -25,9 +25,6 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | d
 # Install Prefect
 RUN pip install prefect prefect-cloud uv
 
-# Set Prefect API URL
-ENV PREFECT_API_URL=http://127.0.0.1:4200/api
-
 # Create working directory
 WORKDIR /workspace
 
