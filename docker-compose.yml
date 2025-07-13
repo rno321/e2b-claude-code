@@ -1,0 +1,10 @@
+services:
+  claude-container:
+    build: .
+    container_name: claude-code-container
+    env_file:
+      - .env
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+    
