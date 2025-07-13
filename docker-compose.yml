@@ -1,7 +1,7 @@
 services:
   claude-container:
     build: .
-    container_name: claude-code-container
+    container_name: claude-prefect-sandbox
     env_file:
       - .env
     stdin_open: true
