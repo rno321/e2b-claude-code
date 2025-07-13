@@ -7,4 +7,4 @@ claude -p \
   --verbose \
   --allowedTools "Edit,Write,MultiEdit,Read,Bash" \
   --model claude-sonnet-4-20250514 \
-  "deploy the simple_workflow.py to prefect cloud, modify the script as needed. add deployment details to the script. also add dependencies to the script using pep723 format."
+  "deploy the simple_workflow.py to prefect cloud, modify the script as needed. add deployment details to the script. also add dependencies to the script using pep723 format. before deploying to prefect cloud, push to github and use the remote repo for the deployment."
