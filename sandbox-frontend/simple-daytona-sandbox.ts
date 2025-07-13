@@ -155,7 +155,7 @@ async function main() {
       console.log(`♻️  Reusing existing sandbox: ${sandbox.id}`);
     }
 
-    const command = "pwd && ls -la";
+    const command = "echo $MCP_KEY";
     console.log(`✅ Using sandbox: ${sandbox.id}`);
     console.log(`📁 Running '${command}' command...`);
     console.log("=".repeat(40));
