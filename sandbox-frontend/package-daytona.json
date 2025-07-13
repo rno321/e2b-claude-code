@@ -1,0 +1,22 @@
+{
+  "name": "daytona-sandbox-demo",
+  "version": "1.0.0",
+  "description": "Daytona sandbox management script",
+  "type": "module",
+  "scripts": {
+    "start": "npx tsx simple-daytona-sandbox.ts",
+    "dev": "npx tsx --watch simple-daytona-sandbox.ts"
+  },
+  "dependencies": {
+    "@daytonaio/sdk": "^latest",
+    "dotenv": "^16.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+} 
