@@ -79,7 +79,7 @@ async function listRunningSandboxes(daytona: Daytona): Promise<void> {
 
 async function main() {
   console.log("🚀 Getting or creating Daytona sandbox...");
-
+  
   let sandbox: any = undefined;
 
   try {
@@ -123,8 +123,9 @@ async function main() {
       ];
 
       envVarsToPass.forEach(envVar => {
-        if (process.env[envVar]) {
-          sandboxEnvs[envVar] = process.env[envVar]!;
+        const value = process.env[envVar];
+        if (value) {
+          sandboxEnvs[envVar] = value;
         }
       });
 
