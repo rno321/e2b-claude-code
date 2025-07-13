@@ -35,6 +35,8 @@ RUN pip install prefect prefect-cloud uv
 WORKDIR /workspace
 
 COPY .claude/ ./claude/
+COPY claude.md ./claude.md
+
 COPY .env.example ./env.example
 COPY .mcp.json ./mcp.json
 
