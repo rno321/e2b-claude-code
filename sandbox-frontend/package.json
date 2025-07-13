@@ -8,7 +8,8 @@
     "dev": "tsx claude-e2b.ts",
     "build": "tsc",
     "start": "node dist/claude-e2b.js",
-    "example": "tsx examples/basic-usage.ts"
+    "example": "tsx examples/basic-usage.ts",
+    "simple": "tsx simple-sandbox.ts"
   },
   "dependencies": {
     "@e2b/code-interpreter": "^1.5.1",
