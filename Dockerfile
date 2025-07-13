@@ -11,7 +11,6 @@ RUN apt-get update && apt-get install -y \
     nano \
     jq \
     tree \
-    top \
     htop \
     tar \
     lsof \
