@@ -143,10 +143,17 @@ async function main() {
       // Prepare sandbox configuration
       const sandboxConfig: any = {
         image: dockerImage,
-        envVars: sandboxEnvs
+        envVars: sandboxEnvs,
+        // Add registry authentication for private GHCR images
+        registryAuth: {
+          server: 'ghcr.io',
+          username: process.env.GITHUB_USERNAME || 'your-github-username',
+          password: process.env.GITHUB_TOKEN 
+        }
       };
 
       // Add optional resource configuration if specified
+      console.log(`🔍 Environment check - CPU: ${process.env.DAYTONA_CPU}, Memory: ${process.env.DAYTONA_MEMORY}, Disk: ${process.env.DAYTONA_DISK}`);
       if (process.env.DAYTONA_CPU || process.env.DAYTONA_MEMORY || process.env.DAYTONA_DISK) {
         sandboxConfig.resources = {};
         
@@ -154,13 +161,16 @@ async function main() {
           sandboxConfig.resources.cpu = parseInt(process.env.DAYTONA_CPU);
         }
         if (process.env.DAYTONA_MEMORY) {
-          sandboxConfig.resources.memory = process.env.DAYTONA_MEMORY;
+          sandboxConfig.resources.memory = parseInt(process.env.DAYTONA_MEMORY);
         }
         if (process.env.DAYTONA_DISK) {
-          sandboxConfig.resources.disk = process.env.DAYTONA_DISK;
+          sandboxConfig.resources.disk = parseInt(process.env.DAYTONA_DISK);
         }
         
         console.log(`💾 Using custom resources:`, sandboxConfig.resources);
+        console.log(`🔍 Debug - CPU type:`, typeof sandboxConfig.resources.cpu, sandboxConfig.resources.cpu);
+        console.log(`🔍 Debug - Memory type:`, typeof sandboxConfig.resources.memory, sandboxConfig.resources.memory);
+        console.log(`🔍 Debug - Disk type:`, typeof sandboxConfig.resources.disk, sandboxConfig.resources.disk);
       }
 
       // Add auto-stop configuration if specified
@@ -176,17 +186,29 @@ async function main() {
       saveSandboxId(sandbox.id);
       console.log(`💾 Saved sandbox ID: ${sandbox.id}`);
 
-      // Run the startup script to authenticate with GitHub and set up the environment
-      console.log(`🔧 Running startup script to authenticate and set up environment...`);
+      // Check if startup script exists before trying to run it
+      console.log(`🔧 Checking for startup script...`);
       
       try {
-        const startupResult = await sandbox.process.executeCommand('/workspace/startup.sh');
-
-        console.log(`✅ Startup script result:`, startupResult.result);
+        const checkResult = await sandbox.process.executeCommand('ls -la /workspace/startup.sh');
+        console.log(`📝 Startup script check result:`, checkResult.result);
+        
+        if (checkResult.exitCode === 0) {
+          console.log(`🔧 Running startup script...`);
+          const startupResult = await sandbox.process.executeCommand('bash /workspace/startup.sh');
+          console.log(`✅ Startup script result:`, startupResult.result);
+        } else {
+          console.log(`📍 Startup script not found, continuing without it`);
+        }
       } catch (error) {
-        console.log(`⚠️  Startup script execution failed: ${error}`);
-        console.log(`📍 This may be expected if /workspace/startup.sh doesn't exist yet`);
+        console.log(`⚠️  Startup script check/execution failed: ${error}`);
+        console.log(`📍 Continuing without startup script - this is likely okay`);
       }
+
+      // Wait a moment for the sandbox to fully initialize
+      console.log(`⏳ Waiting for sandbox to fully initialize...`);
+      await new Promise(resolve => setTimeout(resolve, 5000));
+
     } else {
       console.log(`♻️  Reusing existing sandbox: ${sandbox.id}`);
     }
