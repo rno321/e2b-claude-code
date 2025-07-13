@@ -144,12 +144,6 @@ async function main() {
       const sandboxConfig: any = {
         image: dockerImage,
         envVars: sandboxEnvs,
-        // Add registry authentication for private GHCR images
-        registryAuth: {
-          server: 'ghcr.io',
-          username: process.env.GITHUB_USERNAME || 'your-github-username',
-          password: process.env.GITHUB_TOKEN 
-        }
       };
 
       // Add optional resource configuration if specified
