@@ -487,10 +487,8 @@ async function createOrReuseMachine(fly: any, appName: string, sessionId: string
           memory_mb: 512
         },
         
-        // Keep the machine running
-        init: {
-          cmd: ["/bin/sh", "-c", "while true; do sleep 30; done"]
-        },
+        // Let the Docker image run its default startup command/script
+        // Don't override with init.cmd so the image's CMD/ENTRYPOINT runs
         
         // Don't restart automatically
         restart: {
