@@ -1,0 +1,32 @@
+# Fly.io configuration for claude-prefect-sandbox
+app = "e2b-claude-code"
+primary_region = "ord"
+
+[build]
+
+[env]
+  # Non-sensitive environment variables can go here
+  PYTHONUNBUFFERED = "1"
+  PYTHONDONTWRITEBYTECODE = "1"
+
+[vm]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 4096
+
+# Configuration for SSH-based usage
+# Auto-stops after period of inactivity, auto-starts when SSH connects
+# Note: Fly.io's default auto-stop timeout is ~5-10 minutes, not customizable to exactly 1 hour
+# For longer sessions, you can periodically run commands to keep it alive
+
+# No HTTP service needed for SSH-only usage
+# Fly.io SSH works without defining services
+
+# Machine lifecycle - auto-stop when inactive, auto-start on SSH connection
+auto_stop_machines = true
+auto_start_machines = true
+min_machines_running = 0
+
+# Restart policy
+[restart]
+  policy = "on-failure"

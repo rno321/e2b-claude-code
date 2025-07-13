@@ -1,0 +1,50 @@
+name: Deploy to Fly.io
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Deploy app
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Setup Fly CLI
+        uses: superfly/flyctl-actions/setup-flyctl@master
+        
+      - name: Set secrets
+        run: |
+          # Set all required secrets for the application
+          flyctl secrets set \
+            GITHUB_PAT="${{ secrets.GITHUB_PAT }}" \
+            PREFECT_API_KEY="${{ secrets.PREFECT_API_KEY }}" \
+            PREFECT_WORKSPACE="${{ secrets.PREFECT_WORKSPACE }}" \
+            GIT_REPO="${{ secrets.GIT_REPO }}" \
+            GIT_USER_NAME="${{ secrets.GIT_USER_NAME }}" \
+            GIT_USER_EMAIL="${{ secrets.GIT_USER_EMAIL }}" \
+            ANTHROPIC_API_KEY="${{ secrets.ANTHROPIC_API_KEY }}" \
+            E2B_API_KEY="${{ secrets.E2B_API_KEY }}" \
+            E2B_TEMPLATE_ID="${{ secrets.E2B_TEMPLATE_ID }}" \
+            MCP_KEY="${{ secrets.MCP_KEY }}" \
+            MCP_PROFILE="${{ secrets.MCP_PROFILE }}"
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          
+      - name: Deploy to Fly.io
+        run: flyctl deploy --remote-only --wait-timeout 300
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          
+      - name: Verify deployment
+        run: |
+          echo "Checking deployment status..."
+          flyctl status
+          echo "Testing SSH connectivity..."
+          flyctl ssh console -C "echo 'Container is ready for SSH access'"
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }} 
