@@ -160,10 +160,11 @@ async function main() {
       console.log(`🔧 Running startup script to authenticate and set up environment...`);
       
       try {
-        const startupResult = await sandbox.process.codeRun(
+        const startupResult = await sandbox.process.exec(
           '/workspace/startup.sh',
           { 
-            language: 'bash',
+            cwd: "/workspace",
+            timeout: 60,
             onStdout: (data: string) => {
               process.stdout.write(data);
             },
@@ -193,8 +194,9 @@ async function main() {
     console.log("=".repeat(40));
 
     // Run command in the sandbox
-    const result = await sandbox.process.codeRun(command, {
-      language: 'bash',
+    const result = await sandbox.process.exec(command, {
+      cwd: "/workspace",
+      timeout: 30,
       onStdout: (data: string) => {
         process.stdout.write(data);
       },
