@@ -30,7 +30,7 @@ signal.signal(signal.SIGINT, signal_handler)
 signal.signal(signal.SIGTERM, signal_handler)
 
 class ContainerClient:
-    def __init__(self, container_name: str = "claude-code-container"):
+    def __init__(self, container_name: str = "claude-prefect-sandbox"):
         self.container_name = container_name
         
     def check_connection(self) -> bool:
@@ -200,7 +200,7 @@ def cli():
 
 @cli.command()
 @click.argument('prompt', required=False)
-@click.option('--container', default='claude-code-container', help='Container name')
+@click.option('--container', default='claude-prefect-sandbox', help='Container name')
 @click.option('--model', '-m', default="claude-sonnet-4-20250514", help='Claude model to use')
 @click.option('--system', '-s', help='System prompt')
 @click.option('--tools', '-t', help='Comma-separated list of tools')
@@ -297,7 +297,7 @@ def ask(prompt, container, model, system, tools, output_format, verbose, interac
         sys.exit(exit_code)
 
 @cli.command()
-@click.option('--container', default='claude-code-container', help='Container name')
+@click.option('--container', default='claude-prefect-sandbox', help='Container name')
 def status(container):
     """Check container status"""
     client = ContainerClient(container)
@@ -313,7 +313,7 @@ def status(container):
         click.echo(f"  {key}: {value}")
 
 @cli.command()
-@click.option('--container', default='claude-code-container', help='Container name')
+@click.option('--container', default='claude-prefect-sandbox', help='Container name')
 @click.option('--path', default='/workspace', help='Path to list')
 def files(container, path):
     """List files in container workspace"""
@@ -333,7 +333,7 @@ def files(container, path):
 
 @cli.command()
 @click.argument('prompt')
-@click.option('--container', default='claude-code-container', help='Container name')
+@click.option('--container', default='claude-prefect-sandbox', help='Container name')
 @click.option('--model', '-m', default="claude-sonnet-4-20250514", help='Claude model to use')
 @click.option('--working-dir', '-w', default='/workspace', help='Working directory in container')
 def code(prompt, container, model, working_dir):
@@ -355,7 +355,7 @@ def code(prompt, container, model, working_dir):
 
 @cli.command()
 @click.argument('command', nargs=-1, required=True)
-@click.option('--container', default='claude-code-container', help='Container name')
+@click.option('--container', default='claude-prefect-sandbox', help='Container name')
 @click.option('--working-dir', '-w', default='/workspace', help='Working directory in container')
 def exec(command, container, working_dir):
     """Execute arbitrary command in container"""
