@@ -1,4 +1,12 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run
+# /// script
+# requires-python = ">=3.8"
+# dependencies = [
+#     "click>=8.0.0",
+#     "requests>=2.25.0",
+#     "websockets>=10.0.0",
+# ]
+# ///
 """
 Claude CLI Client - Runs on the host machine
 Sends prompts to Claude Code running in the container
@@ -47,7 +55,7 @@ class ContainerClient:
     
     def execute_streaming(self, prompt: str, system_prompt: Optional[str] = None,
                          model: str = "claude-sonnet-4-20250514", 
-                         tools: List[str] = None, verbose: bool = True,
+                         tools: Optional[List[str]] = None, verbose: bool = True,
                          working_directory: str = "/workspace") -> None:
         """Execute prompt with streaming response"""
         
@@ -103,7 +111,7 @@ class ContainerClient:
     
     def execute_sync(self, prompt: str, system_prompt: Optional[str] = None,
                     model: str = "claude-sonnet-4-20250514", 
-                    tools: List[str] = None, verbose: bool = True,
+                    tools: Optional[List[str]] = None, verbose: bool = True,
                     working_directory: str = "/workspace") -> Dict[str, Any]:
         """Execute prompt synchronously"""
         
@@ -183,7 +191,7 @@ def ask(prompt, host, port, model, system, tools, verbose, interactive, sync, fi
         sys.exit(1)
     
     # Parse tools
-    tool_list = None
+    tool_list: Optional[List[str]] = None
     if tools:
         tool_list = [t.strip() for t in tools.split(',')]
     

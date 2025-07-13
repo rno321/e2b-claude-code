@@ -1,9 +1,0 @@
-# Client dependencies (host machine)
-click>=8.0.0
-requests>=2.25.0
-websockets>=10.0.0
-
-# Server dependencies (container)
-fastapi>=0.68.0
-uvicorn>=0.15.0
-pydantic>=1.8.0 
