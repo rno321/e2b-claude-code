@@ -93,22 +93,53 @@ else
 fi
 
 # Clone the repository
-echo "📦 Cloning repository..."
+echo "📦 Checking repository..."
 REPO_DIR="/workspace/workflow"
 
-# Remove existing directory if it exists
-if [ -d "$REPO_DIR" ]; then
-    echo "🗑️  Removing existing repository directory..."
-    rm -rf "$REPO_DIR"
+# Check if repository already exists and is up to date
+if [ -d "$REPO_DIR/.git" ]; then
+    echo "📁 Repository directory exists, checking if up to date..."
+    cd "$REPO_DIR"
+    
+    # Check if it's the same repository
+    CURRENT_REMOTE=$(git remote get-url origin 2>/dev/null || echo "")
+    EXPECTED_REMOTE="https://github.com/${GIT_REPO}.git"
+    
+    if [[ "$CURRENT_REMOTE" == *"$GIT_REPO"* ]]; then
+        echo "📡 Updating existing repository..."
+        if git pull --ff-only > /dev/null 2>&1; then
+            echo "✅ Repository updated successfully"
+        else
+            echo "⚠️  Pull failed, re-cloning..."
+            cd /workspace
+            rm -rf "$REPO_DIR"
+            NEED_CLONE=true
+        fi
+    else
+        echo "🔄 Different repository, re-cloning..."
+        cd /workspace
+        rm -rf "$REPO_DIR"
+        NEED_CLONE=true
+    fi
+else
+    NEED_CLONE=true
 fi
 
-# Clone the repository using GitHub CLI
-if ! gh repo clone "$GIT_REPO" "$REPO_DIR"; then
-    echo "❌ Failed to clone repository: $GIT_REPO"
-    exit 1
+if [ "$NEED_CLONE" = true ]; then
+    echo "📦 Cloning repository (optimized)..."
+    
+    # Use shallow clone for faster cloning - only recent commits and single branch
+    if ! gh repo clone "$GIT_REPO" "$REPO_DIR" -- --depth 1 --single-branch --filter=blob:none; then
+        echo "⚠️  Optimized clone failed, trying standard clone..."
+        # Fallback to standard clone if optimized version fails
+        if ! gh repo clone "$GIT_REPO" "$REPO_DIR"; then
+            echo "❌ Failed to clone repository: $GIT_REPO"
+            exit 1
+        fi
+    fi
+    
+    echo "✅ Repository cloned successfully to $REPO_DIR"
 fi
-
-echo "✅ Repository cloned successfully to $REPO_DIR"
 
 # Change to the repository directory
 cd "$REPO_DIR"

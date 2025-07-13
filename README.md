@@ -56,7 +56,7 @@ The `startup.sh` script runs automatically when the Docker container starts (con
 3. 👤 **Git Configuration**: Sets up your Git user name and email globally
 4. 🤖 **Claude Code Authentication**: Verifies your Anthropic API key is working
 5. 🌩️ **Prefect Cloud Login**: Connects to your Prefect Cloud workspace
-6. 📦 **Repository Cloning**: Uses GitHub CLI to clone your repository to `/workspace/workflow`
+6. 📦 **Repository Cloning**: Uses optimized cloning (or updates existing repo) to `/workspace/workflow`
 7. 📊 **Information Display**: Shows repository and authentication status
 8. 🐚 **Interactive Session**: Starts in your cloned repository directory
 
@@ -93,7 +93,9 @@ docker run -it --env-file .env your-image /bin/bash
 
 ### Performance Issues
 - **Slow GitHub authentication**: The startup script is optimized to skip re-authentication if already logged in
+- **Slow repository cloning**: The script uses optimized cloning with `--depth 1 --single-branch --filter=blob:none` for faster downloads
 - **First run**: Initial authentication may take 15-30 seconds, subsequent runs should be faster
+- **Subsequent runs**: Repository updates use `git pull` instead of full re-cloning
 - **Network issues**: GitHub CLI authentication requires internet connectivity and may be slow on poor networks
 
 ## File Structure
