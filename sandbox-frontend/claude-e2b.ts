@@ -297,6 +297,7 @@ export class ClaudeE2BAgent {
 
     console.log(`🤖 Executing Claude command in ${mode} mode...`);
     console.log(`📝 Prompt: ${prompt}`);
+    console.log(`🔧 Full command: ${command}`);
     
     // Enhanced callbacks with JSON streaming
     const streamBuffer = new StreamingBuffer((data) => {
@@ -314,10 +315,16 @@ export class ClaudeE2BAgent {
 
     const enhancedCallbacks: StreamCallbacks = {
       onUpdate: (data) => {
+        console.log(`📡 Received data: ${data.substring(0, 100)}...`);
         streamBuffer.append(data);
       },
-      onError: callbacks?.onError,
+      onError: (error) => {
+        console.log(`❌ Error received: ${error}`);
+        callbacks?.onError?.(error);
+      },
       onComplete: (response) => {
+        console.log(`📄 Final stdout: ${response.stdout.substring(0, 200)}...`);
+        console.log(`📄 Final stderr: ${response.stderr.substring(0, 200)}...`);
         streamBuffer.flush();
         callbacks?.onComplete?.(response);
       },
@@ -389,6 +396,44 @@ async function main() {
   const agent = new ClaudeE2BAgent(config);
 
   try {
+    // First, test basic commands to ensure sandbox is working
+    console.log("\n🧪 Testing basic commands...");
+    await agent.executeCommand("whoami", {
+      onUpdate: (output) => {
+        console.log("🔍 Basic test output:", output.trim());
+      },
+      onComplete: (response) => {
+        console.log(`✅ Basic test completed (exit code: ${response.exitCode})`);
+      },
+    });
+
+    await agent.executeCommand("ls -la", {
+      onUpdate: (output) => {
+        console.log("📁 Directory listing:", output.trim());
+      },
+      onComplete: (response) => {
+        console.log(`✅ Directory listing completed (exit code: ${response.exitCode})`);
+      },
+    });
+
+    await agent.executeCommand("which claude", {
+      onUpdate: (output) => {
+        console.log("🔍 Claude location:", output.trim());
+      },
+      onComplete: (response) => {
+        console.log(`✅ Claude location check completed (exit code: ${response.exitCode})`);
+      },
+    });
+
+    await agent.executeCommand("claude --help", {
+      onUpdate: (output) => {
+        console.log("📖 Claude help:", output.trim());
+      },
+      onComplete: (response) => {
+        console.log(`✅ Claude help completed (exit code: ${response.exitCode})`);
+      },
+    });
+
     // Example: Ask mode (research only, no file changes)
     console.log("\n🔍 Running in ASK mode...");
     await agent.generateCode(
