@@ -31,8 +31,12 @@ ENV PREFECT_API_URL=http://127.0.0.1:4200/api
 # Create working directory
 WORKDIR /workspace
 
+COPY claude-test.sh ./claude-test.sh
+COPY startup.sh ./startup.sh
+
+RUN chmod +x claude-test.sh startup.sh
 # Expose Prefect port
 EXPOSE 4200
 
 # Use proper exec form for better signal handling
-CMD ["prefect", "server", "start", "--host", "0.0.0.0", "--port", "4200"]
+CMD ["/workspace/startup.sh"]
