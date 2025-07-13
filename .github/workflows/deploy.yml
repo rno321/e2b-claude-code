@@ -26,11 +26,17 @@ jobs:
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         
-      - name: Deploy to Fly.io
-        run: flyctl deploy --remote-only --wait-timeout 300 --app ${{ secrets.FLY_APP_NAME }}
+      - name: Create app if it doesn't exist
+        run: |
+          if ! flyctl apps show ${{ secrets.FLY_APP_NAME }} > /dev/null 2>&1; then
+            echo "App doesn't exist, creating..."
+            flyctl apps create ${{ secrets.FLY_APP_NAME }}
+          else
+            echo "App already exists"
+          fi
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-          
+        
       - name: Set secrets
         run: |
           # Set all required secrets for the application
@@ -47,6 +53,11 @@ jobs:
             MCP_KEY="${{ secrets.MCP_KEY }}" \
             MCP_PROFILE="${{ secrets.MCP_PROFILE }}" \
             --app ${{ secrets.FLY_APP_NAME }}
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          
+      - name: Deploy to Fly.io
+        run: flyctl deploy --remote-only --wait-timeout 300 --app ${{ secrets.FLY_APP_NAME }}
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           
