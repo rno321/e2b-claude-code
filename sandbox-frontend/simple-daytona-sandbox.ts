@@ -7,7 +7,7 @@
  */
 
 import { config } from "dotenv";
-import { Daytona } from "@daytonaio/sdk";
+import { Daytona } from '@daytonaio/sdk';
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -79,24 +79,12 @@ async function listRunningSandboxes(daytona: Daytona): Promise<void> {
 
 async function main() {
   console.log("🚀 Getting or creating Daytona sandbox...");
-  
-  const DAYTONA_API_KEY = process.env.DAYTONA_API_KEY;
-  const DAYTONA_SERVER_URL = process.env.DAYTONA_SERVER_URL || "https://app.daytona.io/api";
-  
-  if (!DAYTONA_API_KEY) {
-    console.error("❌ DAYTONA_API_KEY environment variable is required");
-    console.error("   Add it to your .env file");
-    process.exit(1);
-  }
 
   let sandbox: any = undefined;
 
   try {
     // Initialize Daytona client
-    const daytona = new Daytona({
-      apiKey: DAYTONA_API_KEY,
-      serverUrl: DAYTONA_SERVER_URL,
-    });
+    const daytona = new Daytona();
 
     // First, try to list sandboxes for info
     await listRunningSandboxes(daytona);
@@ -142,44 +130,23 @@ async function main() {
 
       console.log(`🔧 Passing ${Object.keys(sandboxEnvs).length} environment variables to sandbox`);
 
-      // Create sandbox with longer timeout so it stays alive between runs
+      // Create sandbox
       sandbox = await daytona.create({
         language: 'python',
-        autoStopInterval: 1800, // 30 minutes (longer timeout)
-        envs: sandboxEnvs,
-        // Note: Can't specify custom resources when using language snapshots
-        // Use default resources that come with the Python snapshot
+        envVars: sandboxEnvs
       });
 
       // Save the new sandbox ID
       saveSandboxId(sandbox.id);
       console.log(`💾 Saved sandbox ID: ${sandbox.id}`);
-      console.log(`⏰ Sandbox will stay alive for 30 minutes`);
 
       // Run the startup script to authenticate with GitHub and set up the environment
       console.log(`🔧 Running startup script to authenticate and set up environment...`);
       
       try {
-        const startupResult = await sandbox.process.exec(
-          '/workspace/startup.sh',
-          { 
-            cwd: "/workspace",
-            timeout: 60,
-            onStdout: (data: string) => {
-              process.stdout.write(data);
-            },
-            onStderr: (data: string) => {
-              process.stderr.write(data);
-            },
-          }
-        );
+        const startupResult = await sandbox.process.executeCommand('/workspace/startup.sh');
 
-        if (startupResult.exitCode !== 0) {
-          console.error(`❌ Startup script failed with exit code: ${startupResult.exitCode}`);
-          console.error(`Error output: ${startupResult.stderr}`);
-        } else {
-          console.log(`✅ Startup script completed successfully`);
-        }
+        console.log(`✅ Startup script result:`, startupResult.result);
       } catch (error) {
         console.log(`⚠️  Startup script execution failed: ${error}`);
         console.log(`📍 This may be expected if /workspace/startup.sh doesn't exist yet`);
@@ -188,33 +155,16 @@ async function main() {
       console.log(`♻️  Reusing existing sandbox: ${sandbox.id}`);
     }
 
-    const command = "ls";
+    const command = "pwd && ls -la";
     console.log(`✅ Using sandbox: ${sandbox.id}`);
     console.log(`📁 Running '${command}' command...`);
     console.log("=".repeat(40));
 
     // Run command in the sandbox
-    const result = await sandbox.process.exec(command, {
-      cwd: "/workspace",
-      timeout: 30,
-      onStdout: (data: string) => {
-        process.stdout.write(data);
-      },
-      onStderr: (data: string) => {
-        process.stderr.write(data);
-      },
-    });
+    const result = await sandbox.process.executeCommand(command);
 
     console.log("=".repeat(40));
-    console.log(`✅ Command completed with exit code: ${result.exitCode}`);
-
-    if (result.stdout) {
-      console.log("📄 Command output:", result.stdout);
-    }
-
-    if (result.stderr && result.exitCode !== 0) {
-      console.log("❌ Command error:", result.stderr);
-    }
+    console.log(`✅ Command result:`, result.result);
 
   } catch (error) {
     console.error("❌ Error:", error);
