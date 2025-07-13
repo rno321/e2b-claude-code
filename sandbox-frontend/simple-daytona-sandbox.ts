@@ -81,26 +81,29 @@ async function checkSnapshotExists(daytona: Daytona, snapshotName: string): Prom
   try {
     console.log(`🔍 Checking if snapshot '${snapshotName}' exists...`);
     
+    // Try multiple methods to find the snapshot
     try {
+      // Method 1: Try findOne
       const snapshot = await daytona.snapshot.findOne(snapshotName);
       if (snapshot && snapshot.state === 'ACTIVE') {
         console.log(`✅ Snapshot '${snapshotName}' exists and is active`);
         return true;
       } else if (snapshot) {
         console.log(`⏳ Snapshot '${snapshotName}' exists but state is: ${snapshot.state}`);
-        console.log(`💡 Please wait for snapshot to become active or check Daytona dashboard`);
-        return false;
+        return snapshot.state === 'ACTIVE';
       }
     } catch (error) {
-      console.log(`❌ Snapshot '${snapshotName}' not found`);
-      console.log(`💡 Please create the snapshot in Daytona dashboard first`);
-      return false;
+      console.log(`⚠️  findOne method failed, trying alternative approach...`);
     }
     
-    return false;
+    // Method 2: Try to use it directly and let Daytona validate
+    console.log(`💡 Proceeding with snapshot '${snapshotName}' - Daytona will validate during sandbox creation`);
+    return true;
+    
   } catch (error) {
     console.log(`❌ Error checking snapshot '${snapshotName}': ${error}`);
-    return false;
+    console.log(`💡 Will proceed anyway - snapshot validation will happen during sandbox creation`);
+    return true;
   }
 }
 
