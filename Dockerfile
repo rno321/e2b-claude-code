@@ -9,9 +9,15 @@ RUN apt-get update && apt-get install -y \
     curl \
     git \
     nano \
+    jq \
+    tree \
+    top \
+    htop \
+    tar \
+    lsof \
+    procps \
     nodejs \
     npm \
-    procps \
     && rm -rf /var/lib/apt/lists/*
 
 # Install claude-code using npm (recommended method)
