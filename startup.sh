@@ -26,6 +26,7 @@ check_env_var "PREFECT_WORKSPACE"
 check_env_var "GIT_REPO"
 check_env_var "GIT_USER_NAME"
 check_env_var "GIT_USER_EMAIL"
+check_env_var "ANTHROPIC_AUTH_TOKEN"
 
 # GitHub CLI authentication
 echo "🔐 Authenticating with GitHub..."
@@ -57,6 +58,16 @@ fi
 echo "✅ Git configuration successful"
 echo "  - Name: $GIT_USER_NAME"
 echo "  - Email: $GIT_USER_EMAIL"
+
+# Claude Code authentication verification
+echo "🤖 Verifying Claude Code authentication..."
+if claude /status > /dev/null 2>&1; then
+    echo "✅ Claude Code authentication successful"
+else
+    echo "❌ Claude Code authentication failed"
+    echo "💡 Make sure ANTHROPIC_AUTH_TOKEN is set with a valid API key"
+    echo "   You can get an API key from: https://console.anthropic.com/"
+fi
 
 # Prefect Cloud authentication
 echo "🌩️  Authenticating with Prefect Cloud..."

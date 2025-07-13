@@ -41,9 +41,9 @@ GITHUB_PAT- **Prefect Cloud**: Seamless Prefect Cloud workspace connection
 - `GIT_REPO`: Repository to clone (supports owner/repo format or full URL)
 - `GIT_USER_NAME`: Your name for Git commits
 - `GIT_USER_EMAIL`: Your email for Git commits
+- `ANTHROPIC_AUTH_TOKEN`: Anthropic API key for Claude Code authentication
 
 ### Optional
-- `ANTHROPIC_AUTH_TOKEN`: Anthropic API key for Claude integration
 - `MCP_KEY`: MCP configuration key
 - `MCP_PROFILE`: MCP profile name
 
@@ -54,10 +54,11 @@ The `startup.sh` script runs automatically when the Docker container starts (con
 1. ✅ **Validates Environment Variables**: Checks all required variables are set
 2. 🔐 **GitHub Authentication**: Authenticates with GitHub CLI using your token
 3. 👤 **Git Configuration**: Sets up your Git user name and email globally
-4. 🌩️ **Prefect Cloud Login**: Connects to your Prefect Cloud workspace
-5. 📦 **Repository Cloning**: Uses GitHub CLI to clone your repository to `/workspace/workflow`
-6. 📊 **Information Display**: Shows repository and authentication status
-7. 🐚 **Interactive Session**: Starts in your cloned repository directory
+4. 🤖 **Claude Code Authentication**: Verifies your Anthropic API key is working
+5. 🌩️ **Prefect Cloud Login**: Connects to your Prefect Cloud workspace
+6. 📦 **Repository Cloning**: Uses GitHub CLI to clone your repository to `/workspace/workflow`
+7. 📊 **Information Display**: Shows repository and authentication status
+8. 🐚 **Interactive Session**: Starts in your cloned repository directory
 
 ## Manual Usage
 
