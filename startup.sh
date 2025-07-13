@@ -75,7 +75,7 @@ fi
 
 # Clone the repository
 echo "📦 Cloning repository..."
-REPO_DIR="/workspace/repo"
+REPO_DIR="/workspace/workflow"
 
 # Remove existing directory if it exists
 if [ -d "$REPO_DIR" ]; then
@@ -83,8 +83,8 @@ if [ -d "$REPO_DIR" ]; then
     rm -rf "$REPO_DIR"
 fi
 
-# Clone the repository
-if ! git clone "$GIT_REPO" "$REPO_DIR"; then
+# Clone the repository using GitHub CLI
+if ! gh repo clone "$GIT_REPO" "$REPO_DIR"; then
     echo "❌ Failed to clone repository: $GIT_REPO"
     exit 1
 fi

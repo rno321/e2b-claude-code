@@ -22,7 +22,7 @@ GITHUB_PAT- **Prefect Cloud**: Seamless Prefect Cloud workspace connection
    GITHUB_PAT=your_github_token_here
    PREFECT_API_KEY=your_prefect_api_key_here
    PREFECT_WORKSPACE=your_account/your_workspace
-   GIT_REPO=https://github.com/your-username/your-repo.git
+        GIT_REPO=your-username/your-repo
    GIT_USER_NAME=Your Name
    GIT_USER_EMAIL=you@example.com
    ```
@@ -38,7 +38,7 @@ GITHUB_PAT- **Prefect Cloud**: Seamless Prefect Cloud workspace connection
 - `GITHUB_PAT`: GitHub Personal Access Token for authentication
 - `PREFECT_API_KEY`: Prefect Cloud API key
 - `PREFECT_WORKSPACE`: Prefect workspace in format `account/workspace`
-- `GIT_REPO`: Git repository URL to clone
+- `GIT_REPO`: Repository to clone (supports owner/repo format or full URL)
 - `GIT_USER_NAME`: Your name for Git commits
 - `GIT_USER_EMAIL`: Your email for Git commits
 
@@ -55,7 +55,7 @@ The `startup.sh` script runs automatically when the Docker container starts (con
 2. 🔐 **GitHub Authentication**: Authenticates with GitHub CLI using your token
 3. 👤 **Git Configuration**: Sets up your Git user name and email globally
 4. 🌩️ **Prefect Cloud Login**: Connects to your Prefect Cloud workspace
-5. 📦 **Repository Cloning**: Clones your specified repository to `/workspace/repo`
+5. 📦 **Repository Cloning**: Uses GitHub CLI to clone your repository to `/workspace/workflow`
 6. 📊 **Information Display**: Shows repository and authentication status
 7. 🐚 **Interactive Session**: Starts in your cloned repository directory
 
@@ -110,4 +110,4 @@ The container includes:
 - Node.js and npm
 - Claude Code SDK (`@anthropic-ai/claude-code`)
 
-Your cloned repository will be available at `/workspace/repo` and you'll be automatically placed in that directory when the container starts. 
+Your cloned repository will be available at `/workspace/workflow` and you'll be automatically placed in that directory when the container starts. 
