@@ -3,6 +3,10 @@
  * Claude E2B Integration - TypeScript implementation following VibeKit patterns
  * Spins up E2B sandbox and sends prompts to claude-code running inside it
  */
+import { config } from "dotenv";
+
+// Load environment variables from .env file
+config();
 
 import { Sandbox as E2BSandbox } from "@e2b/code-interpreter";
 
@@ -198,7 +202,7 @@ export class ClaudeE2BAgent {
       templateId: "vibekit-claude",
       model: "claude-sonnet-4-20250514",
       workingDirectory: "/workspace",
-      timeoutMs: 86400000, // 24 hours
+      timeoutMs: 3600000, // 1 hour (E2B maximum)
       ...config,
     };
   }

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@e2b/code-interpreter": "^1.5.1",
+    "dotenv": "^16.4.7",
     "tsx": "^4.20.3"
   },
   "devDependencies": {
