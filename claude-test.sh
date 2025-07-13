@@ -7,4 +7,4 @@ claude -p \
   --verbose \
   --allowedTools "Edit,Write,MultiEdit,Read,Bash" \
   --model claude-sonnet-4-20250514 \
-  "Write a hello world python script"
+  "deploy the simple_workflow.py to prefect cloud"

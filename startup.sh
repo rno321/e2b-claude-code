@@ -29,18 +29,26 @@ check_env_var "GIT_USER_EMAIL"
 check_env_var "ANTHROPIC_API_KEY"
 
 # GitHub CLI authentication
-echo "🔐 Authenticating with GitHub..."
-if ! echo "$GITHUB_PAT" | gh auth login --with-token; then
-    echo "❌ Failed to authenticate with GitHub"
-    exit 1
-fi
+echo "🔐 Checking GitHub authentication..."
 
-# Verify GitHub authentication
-if gh auth status; then
-    echo "✅ GitHub authentication successful"
+# Check if already authenticated
+if gh auth status > /dev/null 2>&1; then
+    echo "✅ GitHub already authenticated"
 else
-    echo "❌ GitHub authentication verification failed"
-    exit 1
+    echo "🔐 Authenticating with GitHub..."
+    # Use --skip-ssh-key to speed up authentication and --hostname to be explicit
+    if ! timeout 30 bash -c "echo '$GITHUB_PAT' | gh auth login --with-token --skip-ssh-key --hostname github.com"; then
+        echo "❌ Failed to authenticate with GitHub (timeout after 30s)"
+        exit 1
+    fi
+    
+    # Quick verification
+    if gh auth status > /dev/null 2>&1; then
+        echo "✅ GitHub authentication successful"
+    else
+        echo "❌ GitHub authentication verification failed"
+        exit 1
+    fi
 fi
 
 # Configure Git user identity
@@ -59,15 +67,15 @@ echo "✅ Git configuration successful"
 echo "  - Name: $GIT_USER_NAME"
 echo "  - Email: $GIT_USER_EMAIL"
 
-# Claude Code authentication verification
-echo "🤖 Verifying Claude Code authentication..."
-if claude /status > /dev/null 2>&1; then
-    echo "✅ Claude Code authentication successful"
-else
-    echo "❌ Claude Code authentication failed"
-    echo "💡 Make sure ANTHROPIC_API_KEY is set with a valid API key"
-    echo "   You can get an API key from: https://console.anthropic.com/"
-fi
+# # Claude Code authentication verification
+# echo "🤖 Verifying Claude Code authentication..."
+# if claude /status > /dev/null 2>&1; then
+#     echo "✅ Claude Code authentication successful"
+# else
+#     echo "❌ Claude Code authentication failed"
+#     echo "💡 Make sure ANTHROPIC_API_KEY is set with a valid API key"
+#     echo "   You can get an API key from: https://console.anthropic.com/"
+# fi
 
 # Prefect Cloud authentication
 echo "🌩️  Authenticating with Prefect Cloud..."

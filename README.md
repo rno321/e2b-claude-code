@@ -78,7 +78,7 @@ docker run -it --env-file .env your-image /bin/bash
 ## Troubleshooting
 
 ### Authentication Issues
-- Verify your `GITHUB_TOKEN` has the necessary permissions
+- Verify your `GITHUB_PAT` has the necessary permissions
 - Check your `PREFECT_API_KEY` is valid and not expired
 - Ensure `PREFECT_WORKSPACE` format is correct (`account/workspace`)
 
@@ -90,6 +90,11 @@ docker run -it --env-file .env your-image /bin/bash
 - Ensure Docker and Docker Compose are installed
 - Try rebuilding the container: `docker-compose up --build --force-recreate`
 - The startup script runs automatically via Dockerfile CMD - no manual intervention needed
+
+### Performance Issues
+- **Slow GitHub authentication**: The startup script is optimized to skip re-authentication if already logged in
+- **First run**: Initial authentication may take 15-30 seconds, subsequent runs should be faster
+- **Network issues**: GitHub CLI authentication requires internet connectivity and may be slow on poor networks
 
 ## File Structure
 
