@@ -53,6 +53,17 @@ function saveMachines(machines: Record<string, MachineInfo>): void {
   }
 }
 
+function ensureMachinesFile(): void {
+  try {
+    if (!existsSync(MACHINES_FILE)) {
+      console.log("📝 Creating machines tracking file...");
+      writeFileSync(MACHINES_FILE, JSON.stringify({}, null, 2));
+    }
+  } catch (error) {
+    console.log("⚠️  Could not create machines file:", error);
+  }
+}
+
 function getMachineForSession(sessionId: string): string | null {
   const machines = loadMachines();
   const machine = machines[sessionId];
@@ -291,12 +302,13 @@ Options:
 
 Environment Variables:
   FLY_API_TOKEN    - Your Fly.io API token (required)
-  FLY_APP_NAME     - Your Fly.io app name (default: claude-prefect-sandbox)
-  DOCKER_IMAGE     - Docker image to use (default: python:3.11-slim)
+  FLY_APP_NAME     - Your Fly.io app name (required)
+  DOCKER_IMAGE     - Override Docker image (optional, auto-detected from app)
   FLY_REGION       - Region to deploy to (default: ord)
   
-  Plus all the variables passed to the machine:
-  ANTHROPIC_API_KEY, GITHUB_PAT, PREFECT_API_KEY, etc.
+  Note: Secrets/environment variables should be set using:
+  fly secrets set KEY=value --app your-app-name
+  or use the ./set-fly-secrets.sh script
 
 Examples:
   tsx fly-sandbox.ts create
@@ -322,7 +334,7 @@ async function main() {
   console.log(`🚀 Fly.io Machine Manager - Action: ${action} (session: ${sessionId})`);
   
   const FLY_API_TOKEN = process.env.FLY_API_TOKEN;
-  const FLY_APP_NAME = process.env.FLY_APP_NAME || 'claude-prefect-sandbox';
+  const FLY_APP_NAME = process.env.FLY_APP_NAME;
   
   if (!FLY_API_TOKEN) {
     console.error("❌ FLY_API_TOKEN environment variable is required");
@@ -420,6 +432,9 @@ async function main() {
 async function createOrReuseMachine(fly: any, appName: string, sessionId: string = 'default'): Promise<void> {
   let machine: any;
 
+  // Ensure machines tracking file exists
+  ensureMachinesFile();
+
   // First, list all running machines for info
   await listRunningMachines(fly, appName);
 
@@ -444,14 +459,57 @@ async function createOrReuseMachine(fly: any, appName: string, sessionId: string
   if (!machine) {
     console.log(`🆕 Creating new machine from existing app '${appName}' for session '${sessionId}'...`);
     
-    // Simple machine configuration - uses the app's existing image and config
+    // Try to get existing machines to see what image they use
+    let existingImage = process.env.DOCKER_IMAGE;
+    try {
+      console.log("🔍 Checking existing machines for image info...");
+      const existingMachines = await fly.Machine.listMachines({ app_name: appName });
+      if (existingMachines.length > 0) {
+        // Use the image from the first existing machine
+        existingImage = existingMachines[0].config?.image || existingImage;
+        console.log(`📦 Found existing image: ${existingImage}`);
+      }
+    } catch (error) {
+      console.log("⚠️  Could not fetch existing machines, using default image");
+    }
+    
+    // Machine configuration with required fields
     const machineConfig = {
       app_name: appName,
+      config: {
+        // Use discovered image or fallback
+        image: existingImage || "alpine:latest",
+        
+        // Basic guest configuration
+        guest: {
+          cpu_kind: "shared",
+          cpus: 1,
+          memory_mb: 512
+        },
+        
+        // Keep the machine running
+        init: {
+          cmd: ["/bin/sh", "-c", "while true; do sleep 30; done"]
+        },
+        
+        // Don't restart automatically
+        restart: {
+          policy: "no"
+        },
+        
+        // Keep the machine for reuse
+        auto_destroy: false,
+        
+        // Basic environment (secrets will be inherited from app)
+        env: {
+          "SESSION_ID": sessionId
+        }
+      },
       region: process.env.FLY_REGION || "ord"
     };
 
-    // Create the machine using the app's existing configuration
-    console.log("🔧 Creating machine from app configuration...");
+    // Create the machine with proper configuration
+    console.log("🔧 Creating machine with configuration...");
     machine = await fly.Machine.createMachine(machineConfig);
 
     // Save the new machine ID for this session
