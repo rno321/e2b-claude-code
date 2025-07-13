@@ -199,7 +199,7 @@ export class ClaudeE2BAgent {
 
   constructor(config: ClaudeE2BConfig) {
     this.config = {
-      templateId: "vibekit-claude",
+      templateId: process.env.E2B_TEMPLATE_ID, // Use your actual template
       model: "claude-sonnet-4-20250514",
       workingDirectory: "/workspace",
       timeoutMs: 3600000, // 1 hour (E2B maximum)
@@ -241,9 +241,14 @@ export class ClaudeE2BAgent {
       return this.sandboxInstance;
     }
 
+    if (!this.config.templateId) {
+      throw new Error("Template ID is required but not provided");
+    }
+
     console.log("🚀 Creating E2B sandbox...");
+    console.log(`📋 Using template: ${this.config.templateId}`);
     
-    const sandbox = await E2BSandbox.create(this.config.templateId!, {
+    const sandbox = await E2BSandbox.create(this.config.templateId, {
       envs: {
         ANTHROPIC_API_KEY: this.config.anthropicApiKey,
       },
