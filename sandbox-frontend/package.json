@@ -9,7 +9,8 @@
     "build": "tsc",
     "start": "node dist/claude-e2b.js",
     "example": "tsx examples/basic-usage.ts",
-    "simple": "tsx simple-sandbox.ts"
+    "simple": "tsx simple-sandbox.ts",
+    "fly": "tsx fly-sandbox.ts"
   },
   "dependencies": {
     "@e2b/code-interpreter": "^1.5.1",

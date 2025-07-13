@@ -1,9 +1,10 @@
 #!/usr/bin/env -S npx tsx
 
 /**
- * Simple Fly.io Machine Test
- * Creates a machine and manages it similar to E2B sandboxes
- * Reuses existing machines if available
+ * Fly.io Machine Manager
+ * Creates individual machines for each request similar to E2B sandboxes
+ * Reuses existing machines if they're still running
+ * Tracks multiple machine IDs for different sessions
  */
 
 import { config } from "dotenv";
@@ -19,27 +20,101 @@ config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const MACHINE_ID_FILE = join(__dirname, '.fly-machine-id.txt');
+const MACHINES_FILE = join(__dirname, '.fly-machines.json');
 
 // Helper functions for machine ID management
-function loadMachineId(): string | null {
+interface MachineInfo {
+  id: string;
+  sessionId: string;
+  createdAt: string;
+  lastUsed: string;
+}
+
+function loadMachines(): Record<string, MachineInfo> {
   try {
-    if (existsSync(MACHINE_ID_FILE)) {
-      const machineId = readFileSync(MACHINE_ID_FILE, 'utf-8').trim();
-      return machineId || null;
+    if (existsSync(MACHINES_FILE)) {
+      const content = readFileSync(MACHINES_FILE, 'utf-8');
+      return JSON.parse(content) || {};
     }
   } catch (error) {
-    console.log("⚠️  Could not load machine ID:", error);
+    console.log("⚠️  Could not load machines:", error);
+  }
+  return {};
+}
+
+function saveMachines(machines: Record<string, MachineInfo>): void {
+  try {
+    writeFileSync(MACHINES_FILE, JSON.stringify(machines, null, 2));
+  } catch (error) {
+    console.log("⚠️  Could not save machines:", error);
+  }
+}
+
+function getMachineForSession(sessionId: string): string | null {
+  const machines = loadMachines();
+  const machine = machines[sessionId];
+  if (machine) {
+    // Update last used time
+    machine.lastUsed = new Date().toISOString();
+    saveMachines(machines);
+    return machine.id;
   }
   return null;
 }
 
-function saveMachineId(machineId: string): void {
-  try {
-    writeFileSync(MACHINE_ID_FILE, machineId);
-  } catch (error) {
-    console.log("⚠️  Could not save machine ID:", error);
+function saveMachineForSession(sessionId: string, machineId: string): void {
+  const machines = loadMachines();
+  machines[sessionId] = {
+    id: machineId,
+    sessionId,
+    createdAt: new Date().toISOString(),
+    lastUsed: new Date().toISOString()
+  };
+  saveMachines(machines);
+}
+
+function removeMachineForSession(sessionId: string): void {
+  const machines = loadMachines();
+  delete machines[sessionId];
+  saveMachines(machines);
+}
+
+function listSessions(): void {
+  const machines = loadMachines();
+  const sessions = Object.keys(machines);
+  
+  if (sessions.length === 0) {
+    console.log("📭 No tracked sessions found");
+    return;
   }
+  
+  console.log(`📋 Found ${sessions.length} tracked session(s):`);
+  sessions.forEach((sessionId, index) => {
+    const machine = machines[sessionId];
+    console.log(`   ${index + 1}. Session: '${sessionId}'`);
+    console.log(`      Machine ID: ${machine.id}`);
+    console.log(`      Created: ${new Date(machine.createdAt).toLocaleString()}`);
+    console.log(`      Last Used: ${new Date(machine.lastUsed).toLocaleString()}`);
+    console.log();
+  });
+}
+
+// Parse command line arguments for session ID
+function parseSessionId(args: string[]): string {
+  const sessionIndex = args.indexOf('--session');
+  if (sessionIndex !== -1 && sessionIndex + 1 < args.length) {
+    return args[sessionIndex + 1];
+  }
+  return 'default';
+}
+
+// Backwards compatibility - use default session if no session specified
+function loadMachineId(): string | null {
+  return getMachineForSession('default');
+}
+
+function saveMachineId(machineId: string): void {
+  saveMachineForSession('default', machineId);
 }
 
 async function connectToExistingMachine(fly: any, appName: string, machineId: string): Promise<any | null> {
@@ -191,19 +266,25 @@ async function executeCommandAlternative(appName: string, machineId: string, com
   }
 }
 
+
+
 function showHelp() {
   console.log(`
 🚀 Fly.io Machine Manager
 
-Usage: tsx fly-sandbox.ts [action] [command]
+Usage: tsx fly-sandbox.ts [action] [command] [options]
 
 Actions:
-  create (default) - Create or reuse a machine
-  list            - List all machines for the app
-  stop            - Stop the current machine
-  delete          - Delete the current machine
-  exec <command>  - Execute a command on the current machine
+  create (default) - Create or reuse a machine for a session
+  list            - List all machines for the app  
+  stop            - Stop a machine for a session
+  delete          - Delete a machine for a session
+  exec <command>  - Execute a command on a machine for a session
+  sessions        - List all tracked sessions and their machines
   help            - Show this help message
+
+Options:
+  --session <id>  - Session ID for machine isolation (default: 'default')
 
 Environment Variables:
   FLY_API_TOKEN    - Your Fly.io API token (required)
@@ -216,23 +297,26 @@ Environment Variables:
 
 Examples:
   tsx fly-sandbox.ts create
+  tsx fly-sandbox.ts create --session user123
   tsx fly-sandbox.ts list
-  tsx fly-sandbox.ts stop
-  tsx fly-sandbox.ts delete
-  tsx fly-sandbox.ts exec "gh auth status"
+  tsx fly-sandbox.ts stop --session user123
+  tsx fly-sandbox.ts delete --session user123
+  tsx fly-sandbox.ts exec "gh auth status" --session user123
   tsx fly-sandbox.ts exec "pwd && ls -la"
+  tsx fly-sandbox.ts sessions
 `);
 }
 
 async function main() {
   const action = process.argv[2] || 'create';
+  const sessionId = parseSessionId(process.argv);
   
   if (action === 'help' || action === '--help' || action === '-h') {
     showHelp();
     return;
   }
   
-  console.log(`🚀 Fly.io Machine Manager - Action: ${action}`);
+  console.log(`🚀 Fly.io Machine Manager - Action: ${action} (session: ${sessionId})`);
   
   const FLY_API_TOKEN = process.env.FLY_API_TOKEN;
   const FLY_APP_NAME = process.env.FLY_APP_NAME || 'claude-prefect-sandbox';
@@ -260,34 +344,47 @@ async function main() {
         await listRunningMachines(fly, FLY_APP_NAME);
         break;
         
+      case 'sessions':
+        listSessions();
+        break;
+        
       case 'stop':
-        const machineIdToStop = loadMachineId();
+        const machineIdToStop = getMachineForSession(sessionId);
         if (machineIdToStop) {
           await stopMachine(fly, FLY_APP_NAME, machineIdToStop);
         } else {
-          console.log("❌ No machine ID found to stop");
+          console.log(`❌ No machine ID found for session '${sessionId}' to stop`);
         }
         break;
         
       case 'delete':
-        const machineIdToDelete = loadMachineId();
+        const machineIdToDelete = getMachineForSession(sessionId);
         if (machineIdToDelete) {
           await deleteMachine(fly, FLY_APP_NAME, machineIdToDelete);
           // Remove the saved machine ID since it's deleted
-          saveMachineId('');
+          removeMachineForSession(sessionId);
+          console.log(`🗑️  Removed machine tracking for session '${sessionId}'`);
         } else {
-          console.log("❌ No machine ID found to delete");
+          console.log(`❌ No machine ID found for session '${sessionId}' to delete`);
         }
         break;
         
       case 'exec':
-        const command = process.argv.slice(3).join(' '); // Get everything after 'exec'
+        // Filter out --session and its value from the command
+        const allArgs = process.argv.slice(3);
+        const sessionIndex = allArgs.indexOf('--session');
+        let commandArgs = allArgs;
+        if (sessionIndex !== -1) {
+          commandArgs = [...allArgs.slice(0, sessionIndex), ...allArgs.slice(sessionIndex + 2)];
+        }
+        const command = commandArgs.join(' ');
+        
         if (!command) {
-          console.log("❌ No command provided. Usage: tsx fly-sandbox.ts exec \"command\"");
+          console.log("❌ No command provided. Usage: tsx fly-sandbox.ts exec \"command\" [--session sessionId]");
           break;
         }
         
-        const machineIdToExec = loadMachineId();
+        const machineIdToExec = getMachineForSession(sessionId);
         if (machineIdToExec) {
           try {
             await executeCommand(FLY_APP_NAME, machineIdToExec, command);
@@ -300,14 +397,15 @@ async function main() {
             }
           }
         } else {
-          console.log("❌ No machine ID found to execute command on");
-          console.log("💡 Create a machine first with: tsx fly-sandbox.ts create");
+          console.log(`❌ No machine ID found for session '${sessionId}' to execute command on`);
+          console.log(`💡 Create a machine first with: tsx fly-sandbox.ts create --session ${sessionId}`);
         }
         break;
         
       case 'create':
+      case 'connect': // backwards compatibility
       default:
-        await createOrReuseMachine(fly, FLY_APP_NAME);
+        await createOrReuseMachine(fly, FLY_APP_NAME, sessionId);
         break;
     }
     
@@ -316,26 +414,32 @@ async function main() {
   }
 }
 
-async function createOrReuseMachine(fly: any, appName: string): Promise<void> {
+async function createOrReuseMachine(fly: any, appName: string, sessionId: string = 'default'): Promise<void> {
   let machine: any;
 
   // First, list all running machines for info
   await listRunningMachines(fly, appName);
 
-  // Check if we have a previous machine ID and try to connect
-  const existingMachineId = loadMachineId();
+  // Check if we have a previous machine ID for this session and try to connect
+  const existingMachineId = getMachineForSession(sessionId);
   if (existingMachineId) {
     machine = await connectToExistingMachine(fly, appName, existingMachineId);
     
     if (machine) {
       // Start the machine if it's stopped
       await startMachineIfStopped(fly, appName, existingMachineId);
+      console.log(`♻️  Reusing existing machine for session '${sessionId}': ${machine.id}`);
+    } else {
+      console.log(`❌ Could not connect to saved machine ID for session '${sessionId}': ${existingMachineId}`);
+      console.log(`🆕 Creating new machine for session '${sessionId}'...`);
+      // Remove the invalid machine ID
+      removeMachineForSession(sessionId);
     }
   }
 
   // If no existing machine or connection failed, create a new one
   if (!machine) {
-    console.log("🆕 Creating new Fly.io machine...");
+    console.log(`🆕 Creating new Fly.io machine for session '${sessionId}'...`);
     
     // Prepare environment variables to pass to the machine
     const envVars: Record<string, string> = {};
@@ -365,43 +469,46 @@ async function createOrReuseMachine(fly: any, appName: string): Promise<void> {
     const machineConfig = {
       app_name: appName,
       config: {
-        image: process.env.DOCKER_IMAGE || "python:3.11-slim", // Use env var or default
+        image: process.env.DOCKER_IMAGE || "python:3.11-slim",
         env: envVars,
         guest: {
           cpu_kind: "shared",
           cpus: 1,
-          memory_mb: 1024 // Increased memory for better performance
+          memory_mb: 1024
         },
         restart: {
-          policy: "no" // Don't restart automatically
+          policy: "no"
         },
-        auto_destroy: false, // Keep machine around for reuse
-        // Add init command to run our startup script
+        auto_destroy: false,
         init: {
-          cmd: ["/bin/bash", "-c", "if [ -f /workspace/startup.sh ]; then /workspace/startup.sh; else sleep infinity; fi"]
-        }
+          cmd: ["/bin/sleep", "infinity"]
+        },
+        services: []
       },
-      region: process.env.FLY_REGION || "ord" // Default region, can be changed
+      region: process.env.FLY_REGION || "ord"
     };
 
     // Create the machine
+    console.log("🔧 Creating machine with configuration...");
     machine = await fly.Machine.createMachine(machineConfig);
 
-    // Save the new machine ID
-    saveMachineId(machine.id);
-    console.log(`💾 Saved machine ID: ${machine.id}`);
+    // Save the new machine ID for this session
+    saveMachineForSession(sessionId, machine.id);
+    console.log(`💾 Saved machine ID for session '${sessionId}': ${machine.id}`);
     console.log(`🌍 Machine created in region: ${machine.region}`);
-  } else {
-    console.log(`♻️  Reusing existing machine: ${machine.id}`);
+    
+    // Wait for machine to be ready
+    console.log("⏳ Waiting for machine to start...");
+    await new Promise(resolve => setTimeout(resolve, 5000));
   }
 
-  console.log(`✅ Using machine: ${machine.id}`);
+  console.log(`✅ Using machine: ${machine.id} (session: ${sessionId})`);
   console.log(`📊 Machine state: ${machine.state}`);
   console.log(`🌍 Machine region: ${machine.region}`);
 
   console.log(`ℹ️  Machine is ready for use`);
   console.log(`✅ Command execution is available via Fly CLI`);
-  console.log(`💡 Execute commands with: tsx fly-sandbox.ts exec "your-command"`);
+  console.log(`💡 Execute commands with: tsx fly-sandbox.ts exec "your-command" --session ${sessionId}`);
   
   console.log(`\n🔄 Machine is still running: ${machine.id}`);
   console.log("💡 You can manually stop it later or it will auto-timeout based on your app settings");
