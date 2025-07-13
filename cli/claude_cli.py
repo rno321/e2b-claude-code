@@ -89,7 +89,8 @@ class ContainerClient:
                              output_format: str = "stream-json",
                              verbose: bool = True,
                              working_directory: str = "/workspace",
-                             programmatic: bool = False) -> int:
+                             programmatic: bool = False,
+                             continue_conversation: bool = False) -> int:
         """Execute claude command in container and stream output"""
         
         if tools is None:
@@ -101,6 +102,10 @@ class ContainerClient:
         # Add programmatic flag if specified
         if programmatic:
             claude_cmd.append("-p")
+        
+        # Add continue flag if specified
+        if continue_conversation:
+            claude_cmd.append("--continue")
         
         # Add options
         if system_prompt:
@@ -248,7 +253,8 @@ def cli():
 @click.option('--interactive', '-i', is_flag=True, help='Interactive mode')
 @click.option('--file', '-f', help='Read prompt from file')
 @click.option('--working-dir', '-w', default='/workspace', help='Working directory in container')
-def ask(prompt, container, model, system, tools, output_format, verbose, programmatic, interactive, file, working_dir):
+@click.option('--continue', is_flag=True, help='Continue previous conversation')
+def ask(prompt, container, model, system, tools, output_format, verbose, programmatic, interactive, file, working_dir, continue_conv):
     """Send a prompt to Claude Code in the container"""
     
     client = ContainerClient(container)
@@ -307,7 +313,7 @@ def ask(prompt, container, model, system, tools, output_format, verbose, program
                 # Execute claude command
                 client.execute_claude_command(
                     user_input, system, model, tool_list, 
-                    output_format, verbose, working_dir, programmatic
+                    output_format, verbose, working_dir, programmatic, continue_conv
                 )
                     
             except KeyboardInterrupt:
@@ -328,7 +334,7 @@ def ask(prompt, container, model, system, tools, output_format, verbose, program
         # Execute claude command
         exit_code = client.execute_claude_command(
             prompt, system, model, tool_list, 
-            output_format, verbose, working_dir, programmatic
+            output_format, verbose, working_dir, programmatic, continue_conv
         )
         
         sys.exit(exit_code)
@@ -375,7 +381,8 @@ def files(container, path, programmatic):
 @click.option('--model', '-m', default="claude-sonnet-4-20250514", help='Claude model to use')
 @click.option('--working-dir', '-w', default='/workspace', help='Working directory in container')
 @click.option('--programmatic', '-p', is_flag=True, help='Non-interactive mode')
-def code(prompt, container, model, working_dir, programmatic):
+@click.option('--continue', is_flag=True, help='Continue previous conversation')
+def code(prompt, container, model, working_dir, programmatic, continue_conv):
     """Generate code using Claude Code in container"""
     client = ContainerClient(container)
     
@@ -387,7 +394,7 @@ def code(prompt, container, model, working_dir, programmatic):
     
     click.echo(f"👤 You: {prompt}")
     exit_code = client.execute_claude_command(
-        prompt, system_prompt, model, None, "text", True, working_dir, programmatic
+        prompt, system_prompt, model, None, "text", True, working_dir, programmatic, continue_conv
     )
     
     sys.exit(exit_code)
