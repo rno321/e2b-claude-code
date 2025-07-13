@@ -42,15 +42,36 @@ function saveSandboxId(sandboxId: string): void {
   }
 }
 
-async function checkSandboxExists(sandboxId: string): Promise<boolean> {
+async function connectToExistingSandbox(sandboxId: string): Promise<Sandbox | null> {
   try {
-    console.log(`🔍 Checking if sandbox exists: ${sandboxId}`);
-    // For now, assume sandbox doesn't exist since we can't easily check
-    // In a real implementation, you'd call E2B API to check if sandbox is running
-    return false;
+    console.log(`🔍 Attempting to connect to existing sandbox: ${sandboxId}`);
+    
+    // Use E2B SDK to connect to existing sandbox
+    const sandbox = await Sandbox.connect(sandboxId);
+    
+    console.log(`✅ Successfully connected to existing sandbox: ${sandboxId}`);
+    return sandbox;
   } catch (error) {
-    console.log(`❌ Failed to check sandbox: ${error}`);
-    return false;
+    console.log(`❌ Failed to connect to sandbox ${sandboxId}: ${error}`);
+    return null;
+  }
+}
+
+async function listRunningSandboxes(): Promise<void> {
+  try {
+    console.log(`📋 Listing all running sandboxes...`);
+    const runningSandboxes = await Sandbox.list();
+    
+    if (runningSandboxes.length === 0) {
+      console.log(`📭 No running sandboxes found`);
+    } else {
+      console.log(`📝 Found ${runningSandboxes.length} running sandbox(es):`);
+      runningSandboxes.forEach((sb: any, index: number) => {
+        console.log(`   ${index + 1}. ${sb.sandboxId}`);
+      });
+    }
+  } catch (error) {
+    console.log(`⚠️  Could not list running sandboxes: ${error}`);
   }
 }
 
@@ -71,56 +92,59 @@ async function main() {
   let sandbox: Sandbox | undefined;
 
   try {
-    // Check if we have a previous sandbox ID
+    // First, list all running sandboxes for info
+    await listRunningSandboxes();
+
+    // Check if we have a previous sandbox ID and try to connect
     const existingSandboxId = loadSandboxId();
     if (existingSandboxId) {
-      const exists = await checkSandboxExists(existingSandboxId);
-      if (exists) {
-        console.log(`♻️  Would reuse existing sandbox: ${existingSandboxId}`);
-        // For now, we'll still create a new one since connecting is complex
-      }
+      sandbox = await connectToExistingSandbox(existingSandboxId);
     }
 
-    // Create a new sandbox with longer timeout
-    console.log("🆕 Creating new E2B sandbox...");
-    
-    // Prepare environment variables to pass to the sandbox
-    const sandboxEnvs: Record<string, string> = {};
+    // If no existing sandbox or connection failed, create a new one
+    if (!sandbox) {
+      console.log("🆕 Creating new E2B sandbox...");
+      
+      // Prepare environment variables to pass to the sandbox
+      const sandboxEnvs: Record<string, string> = {};
 
-    // Pass environment variables if they exist
-    const envVarsToPass = [
-      'ANTHROPIC_API_KEY',
-      'MCP_KEY',
-      'MCP_PROFILE', 
-      'GITHUB_PAT',
-      'PREFECT_API_KEY',
-      'PREFECT_WORKSPACE',
-      'GIT_REPO',
-      'GIT_USER_NAME',
-      'GIT_USER_EMAIL'
-    ];
+      // Pass environment variables if they exist
+      const envVarsToPass = [
+        'ANTHROPIC_API_KEY',
+        'MCP_KEY',
+        'MCP_PROFILE', 
+        'GITHUB_PAT',
+        'PREFECT_API_KEY',
+        'PREFECT_WORKSPACE',
+        'GIT_REPO',
+        'GIT_USER_NAME',
+        'GIT_USER_EMAIL'
+      ];
 
-    envVarsToPass.forEach(envVar => {
-      if (process.env[envVar]) {
-        sandboxEnvs[envVar] = process.env[envVar]!;
-      }
-    });
+      envVarsToPass.forEach(envVar => {
+        if (process.env[envVar]) {
+          sandboxEnvs[envVar] = process.env[envVar]!;
+        }
+      });
 
-    console.log(`🔧 Passing ${Object.keys(sandboxEnvs).length} environment variables to sandbox`);
+      console.log(`🔧 Passing ${Object.keys(sandboxEnvs).length} environment variables to sandbox`);
 
-    // Create sandbox with longer timeout so it stays alive between runs
-    sandbox = await Sandbox.create(TEMPLATE_ID, {
-      apiKey: E2B_API_KEY,
-      timeoutMs: 1800000, // 30 minutes (longer timeout)
-      envs: sandboxEnvs,
-    });
+      // Create sandbox with longer timeout so it stays alive between runs
+      sandbox = await Sandbox.create(TEMPLATE_ID, {
+        apiKey: E2B_API_KEY,
+        timeoutMs: 1800000, // 30 minutes (longer timeout)
+        envs: sandboxEnvs,
+      });
 
-    // Save the new sandbox ID
-    saveSandboxId(sandbox.sandboxId);
-    console.log(`💾 Saved sandbox ID: ${sandbox.sandboxId}`);
-    console.log(`⏰ Sandbox will stay alive for 30 minutes`);
+      // Save the new sandbox ID
+      saveSandboxId(sandbox.sandboxId);
+      console.log(`💾 Saved sandbox ID: ${sandbox.sandboxId}`);
+      console.log(`⏰ Sandbox will stay alive for 30 minutes`);
+    } else {
+      console.log(`♻️  Reusing existing sandbox: ${sandbox.sandboxId}`);
+    }
 
-    const command = "claude auth status";
+    const command = "claude --help";
     console.log(`✅ Using sandbox: ${sandbox.sandboxId}`);
     console.log(`📁 Running '${command}' command...`);
     console.log("=".repeat(40));
