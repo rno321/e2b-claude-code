@@ -248,10 +248,33 @@ export class ClaudeE2BAgent {
     console.log("🚀 Creating E2B sandbox...");
     console.log(`📋 Using template: ${this.config.templateId}`);
     
+    // Prepare environment variables to pass to the sandbox
+    const sandboxEnvs: Record<string, string> = {
+      ANTHROPIC_API_KEY: this.config.anthropicApiKey,
+    };
+
+    // Pass additional environment variables if they exist
+    const envVarsToPass = [
+      'MCP_KEY',
+      'MCP_PROFILE', 
+      'GITHUB_PAT',
+      'PREFECT_API_KEY',
+      'PREFECT_WORKSPACE',
+      'GIT_REPO',
+      'GIT_USER_NAME',
+      'GIT_USER_EMAIL'
+    ];
+
+    envVarsToPass.forEach(envVar => {
+      if (process.env[envVar]) {
+        sandboxEnvs[envVar] = process.env[envVar]!;
+      }
+    });
+
+    console.log(`🔧 Passing ${Object.keys(sandboxEnvs).length} environment variables to sandbox`);
+    
     const sandbox = await E2BSandbox.create(this.config.templateId, {
-      envs: {
-        ANTHROPIC_API_KEY: this.config.anthropicApiKey,
-      },
+      envs: sandboxEnvs,
       apiKey: this.config.e2bApiKey,
       timeoutMs: this.config.timeoutMs,
     });

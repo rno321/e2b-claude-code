@@ -28,10 +28,35 @@ async function main() {
   let sandbox: Sandbox | undefined;
 
   try {
+    // Prepare environment variables to pass to the sandbox
+    const sandboxEnvs: Record<string, string> = {};
+
+    // Pass environment variables if they exist
+    const envVarsToPass = [
+      'ANTHROPIC_API_KEY',
+      'MCP_KEY',
+      'MCP_PROFILE', 
+      'GITHUB_PAT',
+      'PREFECT_API_KEY',
+      'PREFECT_WORKSPACE',
+      'GIT_REPO',
+      'GIT_USER_NAME',
+      'GIT_USER_EMAIL'
+    ];
+
+    envVarsToPass.forEach(envVar => {
+      if (process.env[envVar]) {
+        sandboxEnvs[envVar] = process.env[envVar]!;
+      }
+    });
+
+    console.log(`🔧 Passing ${Object.keys(sandboxEnvs).length} environment variables to sandbox`);
+
     // Create sandbox
     sandbox = await Sandbox.create(TEMPLATE_ID, {
       apiKey: E2B_API_KEY,
       timeoutMs: 300000, // 5 minutes
+      envs: sandboxEnvs,
     });
 
     const command = "claude --help";
