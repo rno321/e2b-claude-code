@@ -140,11 +140,29 @@ async function main() {
       saveSandboxId(sandbox.sandboxId);
       console.log(`💾 Saved sandbox ID: ${sandbox.sandboxId}`);
       console.log(`⏰ Sandbox will stay alive for 30 minutes`);
+
+      // Run the startup script to authenticate with GitHub and set up the environment
+      console.log(`🔧 Running startup script to authenticate and set up environment...`);
+      const startupResult = await sandbox.commands.run("/workspace/startup.sh", {
+        onStdout: (data) => {
+          process.stdout.write(data);
+        },
+        onStderr: (data) => {
+          process.stderr.write(data);
+        },
+      });
+
+      if (startupResult.exitCode !== 0) {
+        console.error(`❌ Startup script failed with exit code: ${startupResult.exitCode}`);
+        throw new Error(`Startup script failed: ${startupResult.stderr}`);
+      }
+      
+      console.log(`✅ Startup script completed successfully`);
     } else {
       console.log(`♻️  Reusing existing sandbox: ${sandbox.sandboxId}`);
     }
 
-    const command = "claude --help";
+    const command = "echo '=== DEBUG INFO ===' && whoami && id && pwd && ls -la /workspace && echo '=== TESTING WRITE ===' && touch /workspace/test-write && echo 'Write test passed' || echo 'Write test failed' && echo '=== GH AUTH STATUS ===' && gh auth status";
     console.log(`✅ Using sandbox: ${sandbox.sandboxId}`);
     console.log(`📁 Running '${command}' command...`);
     console.log("=".repeat(40));
