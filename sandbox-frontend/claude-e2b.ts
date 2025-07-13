@@ -199,10 +199,10 @@ export class ClaudeE2BAgent {
 
   constructor(config: ClaudeE2BConfig) {
     this.config = {
-      templateId: process.env.E2B_TEMPLATE_ID, // Use your actual template
-      model: "claude-sonnet-4-20250514",
-      workingDirectory: "/workspace",
-      timeoutMs: 3600000, // 1 hour (E2B maximum)
+      templateId: process.env.E2B_TEMPLATE_ID || "fuzhfy2e21lk0wji0mbp",
+      model: process.env.CLAUDE_MODEL || "claude-sonnet-4-20250514",
+      workingDirectory: process.env.E2B_WORKING_DIRECTORY || "/workspace",
+      timeoutMs: process.env.E2B_TIMEOUT_MS ? parseInt(process.env.E2B_TIMEOUT_MS) : 3600000,
       ...config,
     };
   }
@@ -349,8 +349,7 @@ async function main() {
   const config: ClaudeE2BConfig = {
     e2bApiKey: process.env.E2B_API_KEY || "",
     anthropicApiKey: process.env.ANTHROPIC_API_KEY || "",
-    model: "claude-sonnet-4-20250514",
-    workingDirectory: "/workspace",
+    // Other config values will use defaults from environment variables
   };
 
   // Validate required environment variables
