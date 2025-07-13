@@ -3,7 +3,7 @@
 # Test Claude CLI with a complete command including the prompt
 claude -p \
   --append-system-prompt "you're an expert coding agent." \
-  --output-format stream-json \
+  --output-format text \
   --verbose \
   --allowedTools "Edit,Write,MultiEdit,Read,Bash" \
   --model claude-sonnet-4-20250514 \
