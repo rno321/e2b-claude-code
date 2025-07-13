@@ -83,8 +83,13 @@ async function main() {
   let sandbox: any = undefined;
 
   try {
-    // Initialize Daytona client
-    const daytona = new Daytona();
+    // Initialize Daytona client with API key if provided
+    const daytonaConfig: any = {};
+    if (process.env.DAYTONA_API_KEY) {
+      daytonaConfig.apiKey = process.env.DAYTONA_API_KEY;
+    }
+    
+    const daytona = new Daytona(daytonaConfig);
 
     // First, try to list sandboxes for info
     await listRunningSandboxes(daytona);
@@ -105,6 +110,10 @@ async function main() {
     // If no existing sandbox or connection failed, create a new one
     if (!sandbox) {
       console.log("🆕 Creating new Daytona sandbox...");
+      
+      // Get Docker image from environment variables
+      const dockerImage = process.env.DAYTONA_DOCKER_IMAGE || process.env.DOCKER_IMAGE || 'python:3.11-slim';
+      console.log(`🐳 Using Docker image: ${dockerImage}`);
       
       // Prepare environment variables to pass to the sandbox
       const sandboxEnvs: Record<string, string> = {};
@@ -131,11 +140,37 @@ async function main() {
 
       console.log(`🔧 Passing ${Object.keys(sandboxEnvs).length} environment variables to sandbox`);
 
-      // Create sandbox
-      sandbox = await daytona.create({
-        language: 'python',
+      // Prepare sandbox configuration
+      const sandboxConfig: any = {
+        image: dockerImage,
         envVars: sandboxEnvs
-      });
+      };
+
+      // Add optional resource configuration if specified
+      if (process.env.DAYTONA_CPU || process.env.DAYTONA_MEMORY || process.env.DAYTONA_DISK) {
+        sandboxConfig.resources = {};
+        
+        if (process.env.DAYTONA_CPU) {
+          sandboxConfig.resources.cpu = parseInt(process.env.DAYTONA_CPU);
+        }
+        if (process.env.DAYTONA_MEMORY) {
+          sandboxConfig.resources.memory = process.env.DAYTONA_MEMORY;
+        }
+        if (process.env.DAYTONA_DISK) {
+          sandboxConfig.resources.disk = process.env.DAYTONA_DISK;
+        }
+        
+        console.log(`💾 Using custom resources:`, sandboxConfig.resources);
+      }
+
+      // Add auto-stop configuration if specified
+      if (process.env.DAYTONA_AUTO_STOP) {
+        sandboxConfig.autoStop = parseInt(process.env.DAYTONA_AUTO_STOP);
+        console.log(`⏰ Auto-stop configured: ${sandboxConfig.autoStop} minutes`);
+      }
+
+      // Create sandbox
+      sandbox = await daytona.create(sandboxConfig);
 
       // Save the new sandbox ID
       saveSandboxId(sandbox.id);
@@ -156,7 +191,7 @@ async function main() {
       console.log(`♻️  Reusing existing sandbox: ${sandbox.id}`);
     }
 
-    const command = "echo $MCP_KEY";
+    const command = "ls -la";
     console.log(`✅ Using sandbox: ${sandbox.id}`);
     console.log(`📁 Running '${command}' command...`);
     console.log("=".repeat(40));
