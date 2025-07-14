@@ -1,14 +1,33 @@
 #!/usr/bin/env -S npx tsx
 
 /**
- * Simple Daytona Sandbox Test
- * Creates a sandbox using pre-configured snapshots from Daytona dashboard
- * Reuses existing sandbox if available
+ * Daytona Sandbox Management with Streaming Logging
+ * 
+ * Features:
+ * - Creates a sandbox using pre-configured snapshots from Daytona dashboard
+ * - Reuses existing sandbox if available
+ * - Includes streaming logging capabilities for real-time command output
+ * 
+ * Streaming Functions:
+ * - streamLogsAsync() - For long-running background tasks
+ * - streamLogsSync() - For commands with predictable duration
+ * - streamCommand() - Simple utility for easy streaming
+ * - Optional file logging with timestamps
+ * - Session-based command execution
+ * 
+ * Usage:
+ * - Basic run: npx tsx simple-daytona-sandbox.ts
+ * - Programmatic: import and use streaming functions
+ * 
+ * Environment Variables:
+ * - DAYTONA_API_KEY: Your Daytona API key (required)
+ * - DAYTONA_SNAPSHOT_NAME: Name of the snapshot to use (defaults to 'default-snapshot')
+ * - DAYTONA_AUTO_STOP: Auto-stop timeout in minutes (optional)
  */
 
 import { config } from "dotenv";
 import { Daytona } from '@daytonaio/sdk';
-import { readFileSync, writeFileSync, existsSync } from "fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, createWriteStream } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 
@@ -20,6 +39,21 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const SANDBOX_ID_FILE = join(__dirname, '.daytona-sandbox-id.txt');
+const LOGS_DIR = join(__dirname, 'logs');
+
+// Ensure logs directory exists
+if (!existsSync(LOGS_DIR)) {
+  mkdirSync(LOGS_DIR, { recursive: true });
+}
+
+// Log streaming types
+interface LogStreamOptions {
+  sessionId: string;
+  command: string;
+  async?: boolean;
+  logToFile?: boolean;
+  logFileName?: string;
+}
 
 // Helper functions for sandbox ID management
 function loadSandboxId(): string | null {
@@ -41,6 +75,148 @@ function saveSandboxId(sandboxId: string): void {
     console.log("⚠️  Could not save sandbox ID:", error);
   }
 }
+
+// Log streaming functions
+async function streamLogsAsync(sandbox: any, options: LogStreamOptions): Promise<void> {
+  const { sessionId, command, logToFile, logFileName } = options;
+  
+  console.log(`🎬 Starting asynchronous log streaming for session: ${sessionId}`);
+  
+  try {
+    // Create session
+    await sandbox.process.createSession(sessionId);
+    console.log(`✅ Session created: ${sessionId}`);
+    
+    // Execute command asynchronously
+    const cmdResult = await sandbox.process.executeSessionCommand(sessionId, {
+      command,
+      async: true,
+    });
+    
+    console.log(`🚀 Command started asynchronously: ${command}`);
+    console.log(`📋 Command ID: ${cmdResult.cmdId}`);
+    
+    // Setup log file if requested
+    let logStream: any = null;
+    if (logToFile && logFileName) {
+      const logFilePath = join(LOGS_DIR, logFileName);
+      logStream = createWriteStream(logFilePath);
+      console.log(`📝 Logging to file: ${logFilePath}`);
+    }
+    
+    // Stream logs with callback
+    const logTask = sandbox.process.getSessionCommandLogs(sessionId, cmdResult.cmdId, (chunk: string) => {
+      // Clean the chunk (remove null bytes)
+      const cleanChunk = chunk.replace(/\x00/g, '');
+      
+      // Output to console
+      console.log(`📄 [${sessionId}] ${cleanChunk.trim()}`);
+      
+      // Write to file if configured
+      if (logStream) {
+        logStream.write(cleanChunk);
+      }
+    });
+    
+    console.log('⏳ Streaming logs in background...');
+    
+    // Allow other operations to continue
+    console.log('✅ Log streaming started - other operations can continue');
+    
+    // Wait for streaming to complete
+    await logTask;
+    
+    if (logStream) {
+      logStream.end();
+      console.log('💾 Log file closed');
+    }
+    
+    console.log(`✅ Log streaming completed for session: ${sessionId}`);
+    
+  } catch (error) {
+    console.error(`❌ Error in async log streaming: ${error}`);
+    throw error;
+  }
+}
+
+async function streamLogsSync(sandbox: any, options: LogStreamOptions): Promise<void> {
+  const { sessionId, command, logToFile, logFileName } = options;
+  
+  console.log(`🎬 Starting synchronous log streaming for session: ${sessionId}`);
+  
+  try {
+    // Create session
+    await sandbox.process.createSession(sessionId);
+    console.log(`✅ Session created: ${sessionId}`);
+    
+    // Execute command asynchronously (so we can stream logs)
+    const cmdResult = await sandbox.process.executeSessionCommand(sessionId, {
+      command,
+      async: true,
+    });
+    
+    console.log(`🚀 Command started: ${command}`);
+    console.log(`📋 Command ID: ${cmdResult.cmdId}`);
+    
+    // Setup log file if requested
+    let logStream: any = null;
+    if (logToFile && logFileName) {
+      const logFilePath = join(LOGS_DIR, logFileName);
+      logStream = createWriteStream(logFilePath);
+      console.log(`📝 Logging to file: ${logFilePath}`);
+    }
+    
+    // Stream logs synchronously
+    await sandbox.process.getSessionCommandLogs(sessionId, cmdResult.cmdId, (chunk: string) => {
+      // Clean the chunk (remove null bytes)
+      const cleanChunk = chunk.replace(/\x00/g, '');
+      
+      // Output to console
+      console.log(`📄 [${sessionId}] ${cleanChunk.trim()}`);
+      
+      // Write to file if configured
+      if (logStream) {
+        logStream.write(cleanChunk);
+      }
+    });
+    
+    if (logStream) {
+      logStream.end();
+      console.log('💾 Log file closed');
+    }
+    
+    console.log(`✅ Synchronous log streaming completed for session: ${sessionId}`);
+    
+  } catch (error) {
+    console.error(`❌ Error in sync log streaming: ${error}`);
+    throw error;
+  }
+}
+
+// Utility function for easy log streaming
+async function streamCommand(sandbox: any, command: string, options: {
+  sessionId?: string;
+  async?: boolean;
+  logToFile?: boolean;
+  logFileName?: string;
+} = {}): Promise<void> {
+  const {
+    sessionId = `session-${Date.now()}`,
+    async = false,
+    logToFile = false,
+    logFileName = `command-${Date.now()}.log`
+  } = options;
+  
+  console.log(`🎬 Streaming command: ${command}`);
+  
+  if (async) {
+    await streamLogsAsync(sandbox, { sessionId, command, logToFile, logFileName });
+  } else {
+    await streamLogsSync(sandbox, { sessionId, command, logToFile, logFileName });
+  }
+}
+
+
 
 async function connectToExistingSandbox(daytona: Daytona, sandboxId: string) {
   try {
@@ -296,20 +472,11 @@ async function main() {
       throw new Error("No valid sandbox available to run commands");
     }
 
-    const command = "ls -la";
     console.log(`\n🎯 SANDBOX SUMMARY:`);
     console.log(`   🆔 ID: ${sandbox.id}`);
     console.log(`   📊 State: ${sandbox.state}`);
-    console.log(`   📁 Running command: '${command}'`);
+    console.log(`   ✅ Status: Ready for commands`);
     console.log("=".repeat(50));
-
-    // Run command in the sandbox
-    const result = await sandbox.process.executeCommand(command);
-
-    console.log("=".repeat(50));
-    console.log(`✅ Command executed successfully on sandbox: ${sandbox.id}`);
-    console.log(`📄 Command result:`);
-    console.log(result.result);
 
   } catch (error) {
     console.error("❌ Error:", error);
