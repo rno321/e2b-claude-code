@@ -478,6 +478,81 @@ async function main() {
     console.log(`   ✅ Status: Ready for commands`);
     console.log("=".repeat(50));
 
+    // Run the Claude command
+    console.log(`\n🤖 Running Claude command...`);
+    
+    // First, let's try a more direct approach to capture Claude's output
+    console.log(`🔧 Testing Claude availability...`);
+    try {
+      const claudeTestResult = await sandbox.process.executeCommand('which claude && claude --version');
+      console.log(`📋 Claude test result:`, claudeTestResult.result);
+    } catch (error) {
+      console.log(`⚠️  Claude test failed: ${error}`);
+    }
+    
+    // Run Claude with proper output redirection and real-time streaming
+    const claudeCommand = `claude -p \\
+  --append-system-prompt "you're an expert coding agent." \\
+  --output-format stream-json \\
+  --verbose \\
+  --allowedTools "Edit,Write,MultiEdit,Read,Bash" \\
+  --model claude-sonnet-4-20250514 \\
+  "create a simple python script that prints 'Hello, World!' and run it." 2>&1 | tee claude-output.log`;
+
+    console.log(`🚀 Executing Claude command with output redirection...`);
+    
+    // Use a custom session for better control
+    const claudeSessionId = `claude-session-${Date.now()}`;
+    
+    try {
+      // Create session
+      await sandbox.process.createSession(claudeSessionId);
+      console.log(`✅ Claude session created: ${claudeSessionId}`);
+      
+      // Execute command asynchronously to get streaming
+      const cmdResult = await sandbox.process.executeSessionCommand(claudeSessionId, {
+        command: claudeCommand,
+        async: true,
+      });
+      
+      console.log(`🚀 Claude command started with ID: ${cmdResult.cmdId}`);
+      
+      // Stream logs with more detailed output
+      await sandbox.process.getSessionCommandLogs(claudeSessionId, cmdResult.cmdId, (chunk: string) => {
+        // Clean the chunk and handle different output types
+        const cleanChunk = chunk.replace(/\x00/g, '').trim();
+        
+        if (cleanChunk) {
+          console.log(`🤖 [CLAUDE] ${cleanChunk}`);
+        }
+      });
+      
+      console.log(`✅ Claude command completed`);
+      
+      // Also try to read the output file if it was created
+      try {
+        const outputFileResult = await sandbox.process.executeCommand('cat claude-output.log');
+        if (outputFileResult.exitCode === 0) {
+          console.log(`\n📄 Claude output file contents:`);
+          console.log(outputFileResult.result);
+        }
+      } catch (fileError) {
+        console.log(`⚠️  Could not read claude-output.log: ${fileError}`);
+      }
+      
+    } catch (error) {
+      console.error(`❌ Error running Claude command: ${error}`);
+      
+      // Fallback: try running without streaming
+      console.log(`🔄 Trying fallback approach...`);
+      try {
+        const fallbackResult = await sandbox.process.executeCommand(claudeCommand);
+        console.log(`📋 Fallback result:`, fallbackResult.result);
+      } catch (fallbackError) {
+        console.error(`❌ Fallback also failed: ${fallbackError}`);
+      }
+    }
+
   } catch (error) {
     console.error("❌ Error:", error);
   } finally {
