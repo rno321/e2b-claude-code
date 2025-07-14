@@ -499,9 +499,17 @@ async function main() {
     console.log(`🚀 Executing Claude command with vibekit Daytona streaming...`);
     
     try {
-      // Use vibekit's exact Daytona approach: get existing session
-      const session = await sandbox.process.getSession(sandbox.id);
-      console.log(`✅ Got Daytona session: ${session.sessionId}`);
+      // Use vibekit's exact Daytona approach: try to get existing session first
+      let session;
+      try {
+        session = await sandbox.process.getSession(sandbox.id);
+        console.log(`✅ Reconnected to existing session: ${session.sessionId}`);
+      } catch (error) {
+        // Session doesn't exist, create new one
+        await sandbox.process.createSession(sandbox.id);
+        session = await sandbox.process.getSession(sandbox.id);
+        console.log(`✅ Created new session: ${session.sessionId}`);
+      }
       
       // Execute command asynchronously to enable streaming (exact vibekit approach)
       const response = await sandbox.process.executeSessionCommand(
