@@ -23,16 +23,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create a streaming response that simulates Claude's response
-    const stream = new TransformStream();
-    const writer = stream.writable.getWriter();
+    // Create AI SDK compatible streaming response
     const encoder = new TextEncoder();
-
-    // Simulate streaming response
-    const simulateResponse = async () => {
-      try {
-        // Simulate Claude's response
-        const response = `I understand you're asking about: "${prompt}"
+    const stream = new ReadableStream({
+      async start(controller) {
+        try {
+          const response = `I understand you're asking about: "${prompt}"
 
 This is a demonstration of the chat interface connected to your VibeKit API. The interface is working correctly and can:
 
@@ -48,31 +44,32 @@ To connect this to your actual VibeKit backend:
 
 Would you like me to help you with any specific coding tasks or questions?`;
 
-        // Stream the response word by word to simulate real streaming
-        const words = response.split(' ');
-        for (let i = 0; i < words.length; i++) {
-          const word = words[i] + (i < words.length - 1 ? ' ' : '');
-          await writer.write(encoder.encode(word));
-          // Add a small delay to simulate streaming
-          await new Promise(resolve => setTimeout(resolve, 50));
+          // Stream the response character by character in AI SDK format
+          for (let i = 0; i < response.length; i++) {
+            const char = response[i];
+            const chunk = `0:"${char.replace(/"/g, '\\"')}"\n`;
+            controller.enqueue(encoder.encode(chunk));
+            
+            // Add a small delay to simulate streaming
+            await new Promise(resolve => setTimeout(resolve, 20));
+          }
+          
+          // Send the final completion chunk
+          controller.enqueue(encoder.encode('d:\n'));
+          controller.close();
+        } catch (error) {
+          console.error('Streaming error:', error);
+          controller.error(error);
         }
-        
-        await writer.close();
-      } catch (error) {
-        console.error('Streaming error:', error);
-        await writer.close();
-      }
-    };
+      },
+    });
 
-    // Start streaming in the background
-    simulateResponse();
-
-    // Return the streaming response
-    return new Response(stream.readable, {
+    return new Response(stream, {
       headers: {
         'Content-Type': 'text/plain; charset=utf-8',
         'Cache-Control': 'no-cache',
         'Connection': 'keep-alive',
+        'X-Accel-Buffering': 'no', // Disable nginx buffering
       },
     });
 
