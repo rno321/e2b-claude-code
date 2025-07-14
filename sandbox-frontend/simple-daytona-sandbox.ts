@@ -478,10 +478,10 @@ async function main() {
     console.log(`   ✅ Status: Ready for commands`);
     console.log("=".repeat(50));
 
-    // Run the Claude command
+    // Run the Claude command using the proven vibekit Daytona approach
     console.log(`\n🤖 Running Claude command...`);
     
-    // First, let's try a more direct approach to capture Claude's output
+    // First, test Claude availability
     console.log(`🔧 Testing Claude availability...`);
     try {
       const claudeTestResult = await sandbox.process.executeCommand('which claude && claude --version');
@@ -490,54 +490,61 @@ async function main() {
       console.log(`⚠️  Claude test failed: ${error}`);
     }
     
-    // Run Claude with proper output redirection and real-time streaming
-    const claudeCommand = `claude -p \\
-  --append-system-prompt "you're an expert coding agent." \\
-  --output-format stream-json \\
-  --verbose \\
-  --allowedTools "Edit,Write,MultiEdit,Read,Bash" \\
-  --model claude-sonnet-4-20250514 \\
-  "create a simple python script that prints 'Hello, World!' and run it." 2>&1 | tee claude-output.log`;
-
-    console.log(`🚀 Executing Claude command with output redirection...`);
+    // Use the vibekit approach: echo prompt | claude with proper streaming
+    const prompt = "create a simple python script that prints 'Hello, World!' and run it.";
+    const escapedPrompt = prompt.replace(/[`"$\\]/g, "\\$&");
     
-    // Use a custom session for better control
-    const claudeSessionId = `claude-session-${Date.now()}`;
+    const claudeCommand = `echo "${escapedPrompt}" | claude -p --append-system-prompt "you're an expert coding agent." --output-format stream-json --verbose --allowedTools "Edit,Write,MultiEdit,Read,Bash" --model claude-sonnet-4-20250514`;
+
+    console.log(`🚀 Executing Claude command with vibekit Daytona streaming...`);
     
     try {
-      // Create session
-      await sandbox.process.createSession(claudeSessionId);
-      console.log(`✅ Claude session created: ${claudeSessionId}`);
+      // Use vibekit's exact Daytona approach: get existing session
+      const session = await sandbox.process.getSession(sandbox.id);
+      console.log(`✅ Got Daytona session: ${session.sessionId}`);
       
-      // Execute command asynchronously to get streaming
-      const cmdResult = await sandbox.process.executeSessionCommand(claudeSessionId, {
-        command: claudeCommand,
-        async: true,
-      });
+      // Execute command asynchronously to enable streaming (exact vibekit approach)
+      const response = await sandbox.process.executeSessionCommand(
+        session.sessionId,
+        {
+          command: claudeCommand,
+          runAsync: true, // This enables streaming
+        },
+        undefined // timeout - use default working directory
+      );
       
-      console.log(`🚀 Claude command started with ID: ${cmdResult.cmdId}`);
+      console.log(`🚀 Claude command started with ID: ${response.cmdId}`);
       
-      // Stream logs with more detailed output
-      await sandbox.process.getSessionCommandLogs(claudeSessionId, cmdResult.cmdId, (chunk: string) => {
-        // Clean the chunk and handle different output types
-        const cleanChunk = chunk.replace(/\x00/g, '').trim();
-        
-        if (cleanChunk) {
-          console.log(`🤖 [CLAUDE] ${cleanChunk}`);
+      // Set up streaming using vibekit's exact approach (fire-and-forget)
+      sandbox.process.getSessionCommandLogs(
+        session.sessionId,
+        response.cmdId!,
+        (chunk) => {
+          // Clean the chunk and handle different output types
+          const cleanChunk = chunk.replace(/\x00/g, '').trim();
+          
+          if (cleanChunk) {
+            console.log(`🤖 [CLAUDE] ${cleanChunk}`);
+          }
         }
-      });
+      );
       
-      console.log(`✅ Claude command completed`);
-      
-      // Also try to read the output file if it was created
-      try {
-        const outputFileResult = await sandbox.process.executeCommand('cat claude-output.log');
-        if (outputFileResult.exitCode === 0) {
-          console.log(`\n📄 Claude output file contents:`);
-          console.log(outputFileResult.result);
+      // Wait for the command to complete using vibekit's polling approach
+      console.log(`⏳ Waiting for command completion...`);
+      while (true) {
+        const commandInfo = await sandbox.process.getSessionCommand(
+          session.sessionId,
+          response.cmdId!
+        );
+
+        const exitCode = commandInfo.exitCode;
+        if (exitCode !== null && exitCode !== undefined) {
+          console.log(`✅ Claude command completed with exit code: ${exitCode}`);
+          break;
         }
-      } catch (fileError) {
-        console.log(`⚠️  Could not read claude-output.log: ${fileError}`);
+
+        // Wait before checking again (vibekit uses 500ms)
+        await new Promise((resolve) => setTimeout(resolve, 500));
       }
       
     } catch (error) {
