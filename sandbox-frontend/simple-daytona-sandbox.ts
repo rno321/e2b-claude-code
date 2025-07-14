@@ -50,7 +50,19 @@ async function connectToExistingSandbox(daytona: Daytona, sandboxId: string) {
     const sandbox = await daytona.findOne(sandboxId);
     
     if (sandbox) {
-      console.log(`✅ Successfully connected to existing sandbox: ${sandboxId}`);
+      console.log(`📊 Sandbox state: ${sandbox.state}`);
+      console.log(`🆔 Returned sandbox ID: ${sandbox.id}`);
+      
+      // CRITICAL: Validate that we got the sandbox we actually requested
+      if (sandbox.id !== sandboxId) {
+        console.log(`❌ SANDBOX ID MISMATCH!`);
+        console.log(`   🎯 Requested: ${sandboxId}`);
+        console.log(`   📦 Received:  ${sandbox.id}`);
+        console.log(`🗑️  This saved sandbox ID is invalid - clearing it`);
+        return null;
+      }
+      
+      console.log(`✅ Successfully connected to correct sandbox: ${sandboxId}`);
       return sandbox;
     } else {
       console.log(`❌ Sandbox ${sandboxId} not found or not accessible`);
@@ -74,6 +86,30 @@ async function listRunningSandboxes(daytona: Daytona): Promise<void> {
     
   } catch (error) {
     console.log(`⚠️  Could not list sandboxes: ${error}`);
+  }
+}
+
+async function restartSandbox(sandbox: any): Promise<any> {
+  try {
+    console.log(`🔄 Starting sandbox: ${sandbox.id}`);
+    await sandbox.start();
+    console.log(`✅ Sandbox start command executed`);
+    
+    // Wait for sandbox to fully start
+    console.log(`⏳ Waiting for sandbox to fully initialize...`);
+    await new Promise(resolve => setTimeout(resolve, 5000));
+    
+    // Test responsiveness
+    console.log(`🧪 Testing sandbox after start...`);
+    await sandbox.process.executeCommand('echo "sandbox ready after start"');
+    console.log(`✅ Sandbox is now running and responsive`);
+    
+    return sandbox;
+    
+  } catch (error) {
+    console.log(`❌ Failed to start sandbox: ${error}`);
+    console.log(`🆕 Sandbox restart failed, will create new one`);
+    return null;
   }
 }
 
@@ -127,14 +163,46 @@ async function main() {
     // Check if we have a previous sandbox ID and try to connect
     const existingSandboxId = loadSandboxId();
     if (existingSandboxId) {
+      console.log(`💾 Found saved sandbox ID: ${existingSandboxId}`);
       sandbox = await connectToExistingSandbox(daytona, existingSandboxId);
       
-      // If sandbox exists but is not running, try to start it
-      if (sandbox && (sandbox.state === 'STOPPED' || sandbox.state === 'ARCHIVED')) {
-        console.log(`🔄 Starting ${sandbox.state.toLowerCase()} sandbox: ${sandbox.id}`);
-        await sandbox.start();
-        console.log(`✅ Sandbox started successfully`);
+      // If sandbox exists, check its state and handle accordingly
+      if (sandbox) {
+        console.log(`🔍 Analyzing sandbox state: ${sandbox.state}`);
+        
+        // Define valid running states (case-insensitive)
+        const runningStates = ['running', 'started'];
+        const isRunning = runningStates.includes(sandbox.state.toLowerCase());
+        
+        if (isRunning) {
+          console.log(`✅ Sandbox is already running (state: ${sandbox.state})`);
+          
+          // Test responsiveness
+          try {
+            console.log(`🧪 Testing sandbox responsiveness...`);
+            await sandbox.process.executeCommand('echo "sandbox ready"');
+            console.log(`✅ Sandbox is running and responsive`);
+          } catch (testError) {
+            console.log(`❌ Sandbox not responsive: ${testError}`);
+            console.log(`🔄 Attempting to restart sandbox...`);
+            sandbox = await restartSandbox(sandbox);
+          }
+        } else {
+          console.log(`🔄 Sandbox is not running (state: ${sandbox.state}), attempting to start...`);
+          sandbox = await restartSandbox(sandbox);
+        }
+      } else {
+        console.log(`❌ Could not connect to saved sandbox ${existingSandboxId}`);
+        console.log(`🗑️  Clearing invalid sandbox ID from storage`);
+        // Clear the invalid sandbox ID
+        try {
+          writeFileSync(SANDBOX_ID_FILE, '');
+        } catch (error) {
+          console.log("⚠️  Could not clear sandbox ID file");
+        }
       }
+    } else {
+      console.log(`📝 No existing sandbox ID found`);
     }
 
     // If no existing sandbox or connection failed, create a new one
@@ -223,33 +291,50 @@ async function main() {
       console.log(`♻️  Reusing existing sandbox: ${sandbox.id}`);
     }
 
+    // Final validation before using sandbox
+    if (!sandbox || !sandbox.id) {
+      throw new Error("No valid sandbox available to run commands");
+    }
+
     const command = "ls -la";
-    console.log(`✅ Using sandbox: ${sandbox.id}`);
-    console.log(`📁 Running '${command}' command...`);
-    console.log("=".repeat(40));
+    console.log(`\n🎯 SANDBOX SUMMARY:`);
+    console.log(`   🆔 ID: ${sandbox.id}`);
+    console.log(`   📊 State: ${sandbox.state}`);
+    console.log(`   📁 Running command: '${command}'`);
+    console.log("=".repeat(50));
 
     // Run command in the sandbox
     const result = await sandbox.process.executeCommand(command);
 
-    console.log("=".repeat(40));
-    console.log(`✅ Command result:`, result.result);
+    console.log("=".repeat(50));
+    console.log(`✅ Command executed successfully on sandbox: ${sandbox.id}`);
+    console.log(`📄 Command result:`);
+    console.log(result.result);
 
   } catch (error) {
     console.error("❌ Error:", error);
   } finally {
     // Keep sandbox running - no cleanup
-    if (sandbox) {
-      console.log(`\n🔄 Sandbox is still running: ${sandbox.id}`);
-      console.log("💡 You can manually stop it later or it will auto-timeout");
-      console.log(`🌐 Sandbox state: ${sandbox.state}`);
+    if (sandbox && sandbox.id) {
+      console.log(`\n🔄 SANDBOX STATUS:`);
+      console.log(`   🆔 ID: ${sandbox.id}`);
+      console.log(`   📊 State: ${sandbox.state}`);
+      console.log(`   ✅ Status: Still running`);
+      console.log(`💡 You can manually stop it later or it will auto-timeout`);
+      
+      // Save the current sandbox ID for next run
+      saveSandboxId(sandbox.id);
+      console.log(`💾 Sandbox ID saved for next run`);
       
       // Get the root directory for reference
       try {
         const rootDir = await sandbox.getUserRootDir();
-        console.log(`📂 Sandbox root directory: ${rootDir}`);
+        console.log(`📂 Root directory: ${rootDir}`);
       } catch (error) {
         console.log("📂 Could not get root directory information");
       }
+    } else {
+      console.log(`\n❌ No sandbox available for status check`);
     }
   }
 }
