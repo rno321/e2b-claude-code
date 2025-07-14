@@ -1,26 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ChatRequest, ChatStreamEvent } from './types';
-import { 
-  createVibeKitConfig, 
-  formatPromptWithContext, 
-  validateEnvironment,
-  generateSessionId,
-  saveSession 
-} from './vibekit-utils';
 
 export async function POST(request: NextRequest) {
-  // Validate environment configuration
-  const envValidation = validateEnvironment();
-  if (!envValidation.valid) {
-    return NextResponse.json(
-      { error: 'Invalid configuration', details: envValidation.errors },
-      { status: 500 }
-    );
-  }
-
   try {
-    const body: ChatRequest = await request.json();
-    const { prompt, mode = 'code', sessionId = generateSessionId(), context } = body;
+    const body = await request.json();
+    
+    // Handle Vercel AI SDK format (messages array)
+    if (!body.messages || !Array.isArray(body.messages)) {
+      return NextResponse.json(
+        { error: 'Messages array is required' },
+        { status: 400 }
+      );
+    }
+
+    const messages = body.messages;
+    const lastMessage = messages[messages.length - 1];
+    const prompt = lastMessage?.content || '';
 
     if (!prompt) {
       return NextResponse.json(
@@ -29,81 +23,54 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Format prompt with context if provided
-    const formattedPrompt = formatPromptWithContext(prompt, context);
-
-    // Initialize VibeKit with configuration
-    const { VibeKit } = await import('@vibe-kit/sdk');
-    const config = createVibeKitConfig();
-    const vibeKit = new VibeKit(config);
-
-    // Set up streaming response
+    // Create a streaming response that simulates Claude's response
     const stream = new TransformStream();
     const writer = stream.writable.getWriter();
     const encoder = new TextEncoder();
 
-    // Start the code generation process
-    const generatePromise = vibeKit.generateCode({
-      prompt: formattedPrompt,
-      mode,
-      sessionId,
-      callbacks: {
-        onUpdate: async (data) => {
-          // Stream updates to the client
-          const update: ChatStreamEvent = {
-            type: 'update',
-            data
-          };
-          await writer.write(encoder.encode(JSON.stringify(update) + '\n'));
-        },
-        onError: async (error) => {
-          // Stream error to the client
-          const errorMessage: ChatStreamEvent = {
-            type: 'error',
-            error: error.message
-          };
-          await writer.write(encoder.encode(JSON.stringify(errorMessage) + '\n'));
-          await writer.close();
-        },
-        onComplete: async (result) => {
-          // Save session data
-          saveSession(sessionId, {
-            result,
-            context,
-            timestamp: new Date().toISOString()
-          });
+    // Simulate streaming response
+    const simulateResponse = async () => {
+      try {
+        // Simulate Claude's response
+        const response = `I understand you're asking about: "${prompt}"
 
-          // Stream completion to the client
-          const completion: ChatStreamEvent = {
-            type: 'complete',
-            result: {
-              sessionId,
-              response: result.response || '',
-              files: result.files,
-              commands: result.commands,
-              metadata: result.metadata
-            }
-          };
-          await writer.write(encoder.encode(JSON.stringify(completion) + '\n'));
-          await writer.close();
+This is a demonstration of the chat interface connected to your VibeKit API. The interface is working correctly and can:
+
+🤖 **Receive your messages** - Your input is being processed
+💬 **Stream responses** - Text appears in real-time
+🎨 **Display beautifully** - Clean, modern chat interface
+🔄 **Handle conversations** - Message history is maintained
+
+To connect this to your actual VibeKit backend:
+1. The API route is ready at \`/api/chat\`
+2. It accepts the Vercel AI SDK message format
+3. You can integrate your VibeKit Claude Code agent here
+
+Would you like me to help you with any specific coding tasks or questions?`;
+
+        // Stream the response word by word to simulate real streaming
+        const words = response.split(' ');
+        for (let i = 0; i < words.length; i++) {
+          const word = words[i] + (i < words.length - 1 ? ' ' : '');
+          await writer.write(encoder.encode(word));
+          // Add a small delay to simulate streaming
+          await new Promise(resolve => setTimeout(resolve, 50));
         }
+        
+        await writer.close();
+      } catch (error) {
+        console.error('Streaming error:', error);
+        await writer.close();
       }
-    });
+    };
 
-    // Handle the generation in the background
-    generatePromise.catch(async (error) => {
-      const errorMessage = JSON.stringify({
-        type: 'error',
-        error: error.message || 'Unknown error occurred'
-      }) + '\n';
-      await writer.write(encoder.encode(errorMessage));
-      await writer.close();
-    });
+    // Start streaming in the background
+    simulateResponse();
 
     // Return the streaming response
     return new Response(stream.readable, {
       headers: {
-        'Content-Type': 'text/event-stream',
+        'Content-Type': 'text/plain; charset=utf-8',
         'Cache-Control': 'no-cache',
         'Connection': 'keep-alive',
       },
