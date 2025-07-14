@@ -511,6 +511,19 @@ async function main() {
         console.log(`✅ Created new session: ${session.sessionId}`);
       }
       
+      // Clean up any existing Claude processes to avoid conflicts
+      console.log(`🧹 Cleaning up any existing Claude processes...`);
+      try {
+        await sandbox.process.executeSessionCommand(session.sessionId, {
+          command: `pkill -f "claude" || true`,
+          runAsync: false
+        });
+        // Wait a moment for cleanup
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      } catch (cleanupError) {
+        console.log(`⚠️ Cleanup warning: ${cleanupError}`);
+      }
+      
       // Execute command asynchronously to enable streaming (exact vibekit approach)
       const response = await sandbox.process.executeSessionCommand(
         session.sessionId,
