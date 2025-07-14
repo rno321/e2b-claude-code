@@ -10,10 +10,7 @@ export function createVibeKitConfig(overrides?: Partial<VibeKitConfig>): VibeKit
       apiKey: process.env.ANTHROPIC_API_KEY!,
     },
     sandbox: {
-      provider: 'daytona',
-      config: {
-        workspaceId: process.env.DAYTONA_WORKSPACE_ID,
-      }
+      provider: 'daytona'
     },
     telemetry: {
       enabled: process.env.TELEMETRY_ENABLED === 'true',
@@ -92,10 +89,6 @@ export function validateEnvironment(): { valid: boolean; errors: string[] } {
 
   if (!process.env.DAYTONA_API_KEY) {
     errors.push('DAYTONA_API_KEY is required');
-  }
-
-  if (!process.env.DAYTONA_WORKSPACE_ID) {
-    errors.push('DAYTONA_WORKSPACE_ID is required');
   }
 
   return {
