@@ -34,21 +34,22 @@ const vibeKit = new VibeKit(config);
 async function testVibeKit() {
   try {
     const result = await vibeKit.generateCode({
-      prompt: "whats the weather in tokyo",
-      mode: "ask",
-      history: [{role: "user", content: "whats the weather in tokyo"}],
+      prompt: "create a simple web app that displays a list of users",
+      mode: "code",
+      // Remove the duplicate prompt from history - history should contain previous conversation
+      // history: [{role: "user", content: "whats the weather in tokyo"}],
       callbacks: {
         // Streaming callbacks
         onUpdate: (update) => {
-          console.log(update);
+          console.log("Streaming update:", update);
         },
         onError: (error) => {
-          console.error("Error:", error);
+          console.error("Streaming error:", error);
         },
       },
     });
     
-    console.log(result);
+    console.log("Final response:", result);
   } catch (error) {
     console.error("Failed to generate code:", error);
   }
