@@ -13,7 +13,7 @@
     "fly": "tsx fly-sandbox.ts"
   },
   "dependencies": {
-    "@daytonaio/sdk": "^0.22.1",
+    "@daytonaio/sdk": "^0.142.0",
     "@e2b/code-interpreter": "^1.5.1",
     "dotenv": "^16.4.7",
     "fly-admin": "^1.6.1",
